@@ -94,6 +94,11 @@ input[type=range]{accent-color:var(--gold);height:19px;margin:0;padding:0;cursor
 .panel:has(.quality){gap:10px;padding-block:20px}.panel:has(.quality) .soundSettings{gap:8px}.panel:has(.quality) .line{margin:1px 0}
 #atlas:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 38%,#06101f66);z-index:0}
 #overlay{z-index:1}#tip{z-index:2}
+body.mapOnly main>aside,body.mapOnly .banner,body.mapOnly .hint{display:none}
+body.mapOnly:not(.play) #overlay .mapTools{bottom:18px}
+.mapTools .sidebarToggle{position:absolute;right:calc(100% + 7px);top:0;border-color:#c3a36a;z-index:3}
+.mapTools .sidebarToggle svg{color:#f1ce8a}
+@media(max-width:760px){.sidebarToggle svg{transform:rotate(-90deg)}}
 .content .longName{font-size:22px;line-height:1.2}
 .officialName{color:var(--gold);font-weight:600}
 .content .eyebrow{letter-spacing:1.5px;line-height:1.3;overflow-wrap:anywhere}
@@ -2786,7 +2791,7 @@ function movingTerrain(stamp,borders,k,nationColors,accent){
 function settleTerrain(){zooming=false;terrain=null;draw()}
 function resize(home=true){w=atlas.clientWidth;h=atlas.clientHeight;D=Math.min([1,1.5,2][prefs.quality],devicePixelRatio||1);canvas.width=w*D;canvas.height=h*D;terrain=null;if(home)resetMap();else draw()}
 function resetMap(){
- let [x,y,dx,dy]=nations[pick][5],free=Math.max(90,s?h-(s.tut>=0?100:0):h-($('.banner')?.offsetHeight||145)-(w<600?10:30))
+ let [x,y,dx,dy]=nations[pick][5],free=Math.max(90,s?h-(s.tut>=0?100:0):mapOnly?h:h-($('.banner')?.offsetHeight||145)-(w<600?10:30))
  if(pick==='RUS'){x=105;dx=195}
  cx=x;z=clamp(Math.min(w/dx,free/dy),.6,115);cy=y-(h-free)/2/z/1.23;draw()
 }
@@ -3028,9 +3033,32 @@ function groundHit(x,y){
   }
 }
 function screen(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
-canvas.onpointerdown=e=>{let [x,y]=screen(e);drag={x,y,cx,cy,moved:false};canvas.setPointerCapture(e.pointerId);$('#tip').style.display='none'}
+const mapPointers=new Map()
+function gesture(){
+ const [[x,y],[u,v]]=[...mapPointers.values()]
+ return [(x+u)/2,(y+v)/2,Math.max(1,Math.hypot(x-u,y-v))]
+}
+function resumePan(moved){
+ if(!mapPointers.size){drag=null;return}
+ const [x,y]=mapPointers.values().next().value
+ drag={x,y,cx,cy,moved}
+}
+canvas.onpointerdown=e=>{
+ mapPointers.set(e.pointerId,screen(e));resumePan(mapPointers.size>1)
+ canvas.setPointerCapture(e.pointerId);$('#tip').style.display='none'
+}
 canvas.onpointermove=e=>{
  let [x,y]=screen(e)
+ if(mapPointers.size){
+  if(!mapPointers.has(e.pointerId))return
+  const before=mapPointers.size>1?gesture():null
+  mapPointers.set(e.pointerId,[x,y])
+  if(before){
+   const [mx,my,d]=gesture(),[ox,oy,old]=before
+   hover=null;zoom(d/old,ox,oy)
+   cx=longitude(cx-(mx-ox)/z);cy=clamp(cy+(my-oy)/z/1.23,-85,85);draw();return
+  }
+ }
  if(drag){
  if(Math.hypot(x-drag.x,y-drag.y)>4)drag.moved=true
   if(drag.moved){hover=null;cx=longitude(drag.cx-(x-drag.x)/z);cy=clamp(drag.cy+(y-drag.y)/z/1.23,-78,84);draw()}return}
@@ -3057,8 +3085,19 @@ canvas.onpointermove=e=>{
   }
 }
 canvas.onpointerleave=()=>{aimAt=null;hover=null;$('#tip').style.display='none';draw()}
-canvas.onpointercancel=()=>drag=null
-canvas.onpointerup=e=>{if(drag&&!drag.moved){let pt=screen(e),battle=battleHit(...pt),t=hit(...pt),name=countryAt(...pt);if(s&&armyClick(...pt)){drag=null;return}if(s&&battle)act(battle.k?'inspectRaid':'battleSite',battle.k||t);else if(s&&name&&alive(name.k))openProfile(name.k);else if(!s&&name&&!t)act('pick',name.k);else if(t){if(s)select(t);else act('pick',P[t].h)}}drag=null}
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(mapPointers.delete(e.pointerId))resumePan(true)}
+canvas.onpointerup=e=>{
+ if(!mapPointers.delete(e.pointerId))return
+ const tap=drag&&!drag.moved&&!mapPointers.size
+ resumePan(true)
+ if(!tap)return
+ let pt=screen(e),battle=battleHit(...pt),t=hit(...pt),name=countryAt(...pt)
+ if(s&&armyClick(...pt))return
+ if(s&&battle)act(battle.k?'inspectRaid':'battleSite',battle.k||t)
+ else if(s&&name&&alive(name.k))openProfile(name.k)
+ else if(!s&&name&&!t)act('pick',name.k)
+ else if(t){if(s)select(t);else act('pick',P[t].h)}
+}
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-120,120)*.0025),...screen(e))}
 function drawArmy(c){
  let o=s.op,preview=page=='Foreign'&&(tab=='war'&&!sameBloc(foreign,s.k)||s.ai[foreign].war)
@@ -3167,7 +3206,12 @@ function drawBattles(c,used){
 const btn=(a,t,i='',cls='',extra='')=>'<button data-act="'+a+'" class="'+cls+'" '+extra+'>'+(i?I(i):'')+t+'</button>',icon=(a,i,t)=>btn(a,'',i,'plain','title="'+t+'" aria-label="'+t+'"'),line='<div class="line"></div>',cap=t=>'<div class="caps">'+t+'</div>',ey=t=>'<div class="eyebrow">'+t+'</div>',row=(t,u)=>'<div class="between"><span>'+t+'</span><b>'+u+'</b></div>',big=(a,t)=>btn(a,t+I('ArrowRight',20),'','primary big'),stack=t=>'<div class="stack">'+t+'</div>'
 const hdr=$('header'),side=$('aside'),over=$('#overlay'),modal=$('#modal'),saveKey='aow.campaign.1'
 function hasSave(){try{return !!localStorage.getItem(saveKey)}catch{return false}}
-function tools(){return '<div class="mapTools stack"><div class="pair">'+icon('zoom:in','Plus','Zoom in')+icon('zoom:out','Minus','Zoom out')+'</div>'+icon('reset','LocateFixed','Center on nation')+icon('world','Globe','World view')+'</div>'}
+let mapOnly=false
+function sidebarButton(){
+ const label=mapOnly?'Show sidebar':'Hide sidebar'
+ return btn('sidebar','',mapOnly?'ChevronRight':'ChevronLeft','plain sidebarToggle','title="'+label+'" aria-label="'+label+'" aria-expanded="'+!mapOnly+'"')
+}
+function tools(){return '<div class="mapTools stack">'+sidebarButton()+'<div class="pair">'+icon('zoom:in','Plus','Zoom in')+icon('zoom:out','Minus','Zoom out')+'</div>'+icon('reset','LocateFixed','Center on nation')+icon('world','Globe','World view')+'</div>'}
 function setup(){
  let n=nations[pick]
  hdr.innerHTML='<div class="brand">'+logo+'All Out Warfare</div><div class="bar"><div class="row">'+I('CalendarDays')+' 1 Jan 1995</div><div class="vline"></div>'+btn('manual','Field Manual','BookOpen','plain')+icon('settings','Settings','Settings')+icon('screen','Maximize','Toggle fullscreen')+'</div>'
@@ -4255,7 +4299,15 @@ function guideAction(){
  act(...a.split(':'))
 }
 function dialogConfirm(a,title,txt,yes='Confirm'){showDialog('confirm',title,'<p>'+txt+'</p>'+big(a,yes),'Confirm order')}
+function toggleSidebar(){
+ mapOnly=!mapOnly;document.body.classList.toggle('mapOnly',mapOnly)
+ $('.sidebarToggle').outerHTML=sidebarButton()
+ if(!s&&!mapOnly)over.style.setProperty('--banner-height',$('.banner').offsetHeight+'px')
+ mapPointers.clear();drag=null;hover=null;$('#tip').style.display='none';resize(false)
+}
 function act(a,b,c){
+ if(a==='sidebar')return toggleSidebar()
+ if(mapOnly&&['back','begin','load','restore','tutorial'].includes(a))toggleSidebar()
  let id=[a,b,c].filter(v=>v!=null).join(':'),n=+b
  if(s?.battle&&!s.loss)return tacticalAction(a,b,c)
  if(typeof mapCommandAction==='function'&&mapCommandAction(a,+b))return
@@ -4268,7 +4320,7 @@ function act(a,b,c){
  if(a=='screen'){try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>notice('Use the browser fullscreen control.'))}catch{notice('Use the browser fullscreen control.')}return}
  if(a=='zoom'){zoom(b=='in'?1.35:1/1.35);return}
  if(a=='reset'){resetMap();return}
- if(a=='world'){const free=s?h:h-$('.banner').offsetHeight-40;cx=0;z=Math.min(w/390,Math.max(110,free)/195);cy=12-(h-free)/2/z/1.23;draw();return}
+ if(a=='world'){const free=s||mapOnly?h:h-$('.banner').offsetHeight-40;cx=0;z=Math.min(w/390,Math.max(110,free)/195);cy=12-(h-free)/2/z/1.23;draw();return}
  if(a=='close'){if(['loss','event'].includes(dialog))return;closeDialog();render();if(s)pendingAlert();return}
  if(a=='manual'){manual();if(s)render();return}
  if(a=='load'||a=='restore'){loaded(a=='restore');return}
@@ -4395,6 +4447,7 @@ document.addEventListener('focusin',e=>{if(e.target.id=='search'&&speed){pause()
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&detachment&&!dialog)return clearDetachment()
  if(e.key=='Escape'&&dialog)return act('close')
+ if(e.key==='Escape'&&mapOnly)return toggleSidebar()
  if(!s||dialog||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.repeat||e.metaKey||e.ctrlKey)return
  let a={' ':'run',n:'step',Escape:'menu',h:'reset'}[e.key];if(a){e.preventDefault();act(a)}
 })
