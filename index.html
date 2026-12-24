@@ -406,6 +406,8 @@ aside,.play aside{background:#dbccab var(--parchment);color:var(--ink);--line:#6
 .content .mini:has([data-act="page:Ambition"]) :is(.caps,button,svg){color:#edc47a}.content .mini:has([data-act="page:Ambition"]) .meter div{background:#dbbd79}
 .content .terrainStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;border-bottom:1px solid var(--rule);padding:2px 0 10px;font-size:12px}
 .frontier{border-block:3px double var(--rule);padding:10px 0 2px}.frontier>.between{margin:6px 0;font-size:13px}.frontier .demand{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
+.frontier .demand .pressureGain{grid-column:1/-1;margin-left:22px;color:#345522;font-weight:600}
+.panel .submitDemand{display:grid;place-items:center;justify-content:center;flex:none;padding:0 12px;text-align:center;line-height:1.25}
 .frontier .demand .plain{font:400 14px/1.3 Caslon,Georgia,serif;text-align:left;justify-content:start;padding:0;gap:5px}.frontier .demand .prices{grid-column:1/-1;gap:15px;margin:0 0 0 22px}.frontier .demand .pressureBtn{font:500 13px Oswald;padding:6px 9px;color:#722412;min-height:34px}.frontier .demand>span{font-size:12px;max-width:105px;text-align:right}
 .terrainFactor{display:flex;align-items:center;gap:5px;cursor:help;font:500 14px Oswald}.terrainFactor span{text-decoration:underline dotted #825436;text-underline-offset:3px}.terrainFactor b{margin-left:auto;font:600 13px Plex}
 .terrainFactor:first-child svg{color:#705436}.terrainFactor:nth-child(2) svg{color:#315a6b}
@@ -7328,6 +7330,66 @@ earth.onload=()=>{shade=earth;draw()}
 const countriesByArea=keys.slice().sort((a,b)=>W[b].area-W[a].area)
 earth.src=earthSrc
 const X=x=>w/2+longitude(x-cx)*z,Y=y=>h/2-(y-cy)*z*1.23
+// A country centroid can fall between islands or across a border. Validate it
+// once per atlas and level of detail, then check ownership on every redraw.
+const countryAnchors=new WeakMap()
+function countryAnchor(id){
+ const d=W[id],fine=!!terrain.fine,atlas=fineAtlas
+ if(!countryAnchors.has(atlas))countryAnchors.set(atlas,[{},{}])
+ const cache=countryAnchors.get(atlas)[+fine]
+ let anchor=cache[id]
+ if(!anchor){
+  const [x,y]=d.cen,t=geographicHit(x,y)
+  anchor=cache[id]=P[t]?.h===id?[x,y,t]:[P[d.home].x,P[d.home].y,d.home]
+ }
+ const owner=terrain.borders.owner
+ if(owner[anchor[2]]===id||id==='UNK'&&kosovoUnderSerbia())return anchor
+ const t=owner[d.home]===id?d.home:homes[id].find(u=>owner[u]===id)||ids.find(u=>owner[u]===id)
+ return t?[P[t].x,P[t].y,t]:null
+}
+// Keep the name on the country's own land. Compress the tracking and type
+// first, then try nearby geographic points clear of the capital. At very small
+// scales leave the capital marker visible instead of writing on a neighbour.
+function titlePlacement(c,id,text,anchor,size,used){
+ const x=X(anchor[0]),y=Y(anchor[1]),extent=Math.sqrt(W[id].area)*z/110
+ if(x<0||y<0||x>w||y>h)return
+ const fullGap=id==='USA'?.12:.32
+ c.save();c.font='600 20px Cinzel';if('letterSpacing' in c)c.letterSpacing='0px'
+ const unit=c.measureText(text).width/20;c.restore()
+ const span=Math.min(w*.8,Math.max(68,extent*1.85))
+ const step=Math.min(45,extent*.16),owner=terrain.borders.owner
+ const at=(a,b)=>owner[groundHit(a,b)]
+ let best,score=0
+ for(const scale of [1,.78,.6]){
+  const space=span*scale,font=Math.max(11,Math.min(size,space/(unit+text.length*.04)))
+  const gap=clamp((space/font-unit)/text.length,0,fullGap)*font,width=unit*font+gap*text.length
+  const candidates=[[x,y]]
+  // Try the closest positions just clear of the capital before moving farther.
+  const capital=cityHits[0]
+  if(capital){
+   const margin=13+font/2
+   for(const sign of [1,-1]){
+    const b=capital[2]+sign*margin
+    if(Math.abs(b-y)<=2*step)candidates.push([x,b],[x-step,b],[x+step,b])
+   }
+  }
+  if(step>=3)for(const [dx,dy] of [[0,1],[-1,0],[1,0],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1],[0,2],[0,-2],[-2,0],[2,0]])candidates.push([x+dx*step,y+dy*step])
+  for(const [a,b] of candidates){
+   if(a<width/2||a>w-width/2||b<font/2||b>h-font/2||
+    used.some(([u,v,l,H])=>Math.abs(a-u)<(l+width)/2+3&&Math.abs(b-v)<(H+font)/2+3)||at(a,b)!==id)continue
+   // Prefer an entire line on land, allowing island names to extend over water.
+   let fit=5
+   for(const f of [-.45,-.23,.23,.45]){
+    const k=at(a+width*f,b)
+    if(k!==id)fit-=k?1.5:.45
+   }
+   if(fit>score){score=fit;best={x:a,y:b,font,gap}}
+   if(score===5)return best
+  }
+  if(font===11&&!gap)break
+ }
+ return best
+}
 const qualityNames=['Performance','Balanced','High']
 let terrain,settleTimer,terrainBuilds=0,previewStamp,previewBorders,zooming=false
 const worldPreview=document.createElement('canvas'),previewCtx=worldPreview.getContext('2d',{alpha:false})
@@ -7535,7 +7597,7 @@ function paint(reuse=false){
  c.save();c.font=(font=='Cinzel'?'600 ':'')+size+'px '+font;c.textAlign='center';c.textBaseline='middle';if('letterSpacing' in c)c.letterSpacing=gap+'px'
   const width=c.measureText(t).width
   if(free(x,y,width,size,force)){
-   if(font==='Cinzel'&&force)countryHits.push({x,y,width,k,t:W[k].home,height:size})
+   if(font==='Cinzel'&&force)countryHits.push({x,y,width,k,t:s&&!owned(W[k].home)?groundHit(x,y):W[k].home,height:size})
    c.translate(x,y);c.rotate(angle);c.fillStyle=col;c.shadowBlur=font=='Cinzel'&&force?5:2;c.shadowColor=force?'#281e18':'#e5dfb657';c.fillText(t,gap/2,0)}
  c.restore()
  }
@@ -7570,16 +7632,9 @@ function paint(reuse=false){
  const generic=!majors.includes(k)
  if(generic)sz=Math.min(sz,w*.7/name.length,Math.max(18,Math.sqrt(W[k].area)*z/650))
  if(w<550)sz=Math.min(sz,15)
- let nx=X(W[k].cen[0]),ny=Y(W[k].cen[1])
- if(k==='AUT'&&s?.win){nx=X(16.9);ny=Y(46.7)}
- if(generic&&cityHits.length){
-  const [,tx,ty,len,px]=cityHits[0],gap=sz*.65+20
-  if(Math.abs(ny-ty)<gap&&Math.abs(nx-tx)<(name.length*sz+len)/2+20){
-   ny=ty>gap+sz?ty-gap:ty+gap
-   nx=px
-  }
- }
- if(!regional&&(z>2||k=='RUS'))label(name,nx,ny,sz,'#fff1cf','Cinzel',sz*(k=='USA'?.12:.32),true)
+ const anchor=k==='AUT'&&s?.win&&owned(groundHit(X(16.9),Y(46.7)))?[16.9,46.7]:countryAnchor(k)
+ const title=anchor&&!regional&&(z>2||k==='RUS')&&titlePlacement(c,k,name,anchor,sz,used)
+ if(title)label(name,title.x,title.y,title.font,'#fff1cf','Cinzel',title.gap,true)
  if(!s){
   const markers=briefings[k]?[k,...featured.filter(id=>id!==k)]:featured
   const markerBottom=mapOnly?h:$('.banner').offsetTop
@@ -7587,12 +7642,12 @@ function paint(reuse=false){
   if(!mapOnly)used.push([toolsBox.offsetLeft+toolsBox.offsetWidth/2,toolsBox.offsetTop+toolsBox.offsetHeight/2,toolsBox.offsetWidth,toolsBox.offsetHeight])
   const clusters={GBR:[-1,-1],FRA:[-1,0],ITA:[-1,1],DEU:[1,-1],AUT:[1,0],UNK:[1,1]}
   for(const id of markers){
-   const d=W[id],[lon,lat]=d.cen,px=X(lon),py=Y(lat)
+   const d=W[id],[lon,lat]=countryAnchor(id),px=X(lon),py=Y(lat)
    if(px<0||px>w||py<0||py>h)continue
    const selected=id===k,compact=w<560&&(z<3||markerBottom<150),txt=d.name.toUpperCase()
    c.save();c.font='600 12px Plex';c.textBaseline='middle';c.textAlign='left'
    const width=selected||compact?26:Math.ceil(c.measureText(txt).width)+34
-   const positions=selected?[[nx,ny-sz*.7-18],[nx,ny+sz*.7+18]]:[[px,py-21],[px,py+23],[px+width/2+8,py],[px-width/2-8,py]]
+   const positions=selected&&title?[[title.x,title.y-title.font*.7-18],[title.x,title.y+title.font*.7+18]]:[[px,py-21],[px,py+23],[px+width/2+8,py],[px-width/2-8,py]]
    if(compact)positions.push([px-28,py-24],[px+28,py+24],[px-32,py+32],[px,py+56],[px-56,py])
    for(const dy of [-34,34,-64,64])positions.push([px,py+dy],[px-width/2-10,py+dy],[px+width/2+10,py+dy])
    if(clusters[id]&&z<4){
@@ -7604,11 +7659,11 @@ function paint(reuse=false){
     if(x<width/2||x>w-width/2-(w<=560?44:0)||y<14||y>markerBottom-14||!free(x,y,width,24))continue
     const left=x-width/2,hot=hover&&P[hover].h===id
     c.strokeStyle='#f0c680';c.lineWidth=1.4
-    if(!selected){c.beginPath();c.moveTo(px,py);c.lineTo(x,y);c.stroke();c.beginPath();c.arc(px,py,2.6,0,Math.PI*2);c.fillStyle='#ffe0a0';c.fill()}
+    if(!selected||!title||Math.abs(x-title.x)>1){c.beginPath();c.moveTo(px,py);c.lineTo(x,y);c.stroke();c.beginPath();c.arc(px,py,2.6,0,Math.PI*2);c.fillStyle='#ffe0a0';c.fill()}
     c.fillStyle=hot?'#634823':'#102130f5';c.beginPath();c.roundRect(left,y-11,width,22,selected?11:4);c.fill();c.stroke()
     c.fillStyle='#ffda88';c.beginPath();for(let j=0;j<10;j++)c.lineTo(left+13+(j%2?3.6:8)*Math.sin(j*Math.PI/5),y-(j%2?3.6:8)*Math.cos(j*Math.PI/5));c.fill()
     if(!selected&&!compact)c.fillText(txt,left+25,y+1)
-    countryHits.unshift({x,y,width,k:id,t:d.home,height:24,featured:true});break
+    countryHits.unshift({x,y,px,py,width,k:id,t:d.home,height:24,featured:true});break
    }
    c.restore()
   }
@@ -7627,14 +7682,11 @@ function paint(reuse=false){
  for(let i of countriesByArea){
  if(i===k)continue
  if(!s&&countryHits.some(b=>b.featured&&b.k===i))continue
- let d=W[i],[x,y]=d.cen,v=Math.sqrt(d.area)*z
+ let d=W[i],v=Math.sqrt(d.area)*z
   if(s&&s.ai[i].dead&&!(i==='UNK'&&kosovoUnderSerbia()&&z>24)||v<850&&z<10||v<420&&z<17)continue
- if(i=='RUS'&&k=='CHN'&&z>=6){x=107;y=56}
- if(s&&homes[i].some(t=>terrain.borders.owner[t]!==i)&&!(i==='UNK'&&kosovoUnderSerbia())){
-   let home=holder(d.home)===i?d.home:foreignLand(i)[0]
-  if(!home)continue
-  x=P[home].x;y=P[home].y
- }
+ const point=countryAnchor(i);if(!point)continue
+ let [x,y]=point
+ if(i==='RUS'&&k==='CHN'&&z>=6&&terrain.borders.owner[geographicHit(107,56)]===i){x=107;y=56}
  const px=X(x),py=Y(y)
  if(px<0||px>w||py<0||py>h)continue
  const small=v<Math.max(5200,d.name.length*580),text=small?d.name:d.name.toUpperCase(),hot=!s&&hover&&P[hover]?.h===i
@@ -7652,7 +7704,7 @@ function paint(reuse=false){
   }
   c.lineJoin='round';c.lineWidth=hot?3.5:small?2.6:3;c.strokeStyle=hot?'#18202b':small?'#f8ebc9df':'#efe7c5b5'
   c.fillStyle=hot?'#ffe2a1':'#142028';c.strokeText(text,xx,yy);c.fillText(text,xx,yy)
-   countryHits.push({x:xx,y:yy,width,t:s&&holder(d.home)!==i?foreignLand(i)[0]||d.home:d.home,k:i,height:size})
+   countryHits.push({x:xx,y:yy,px,py,width,t:s&&holder(d.home)!==i?foreignLand(i)[0]||d.home:d.home,k:i,height:size})
   break
  }
  c.restore()
@@ -7723,7 +7775,9 @@ function hit(x,y){
  return groundHit(x,y)
 }
 function groundHit(x,y){
-  let a=longitude((x-w/2)/z+cx),b=cy-(y-h/2)/z/1.23
+  return geographicHit(longitude((x-w/2)/z+cx),cy-(y-h/2)/z/1.23)
+}
+function geographicHit(a,b){
   if(b< -90||b>90)return
   for(const u of a< -168?[a,a+360]:[a])for(const t of cells.get(cellKey(u,b))||[]){
    const box=boxes[t];if(u>=box.l&&u<=box.r&&b>=box.b&&b<=box.t&&gc.isPointInPath(regionPath(t),u,b,'evenodd'))return t
@@ -8432,51 +8486,61 @@ const frontierTerms={
  'RU-PRI':[12,480,90,75], 'RU-KHA':[17,420,80,65], 'RU-SAK':[14,460,85,70]
 }
 const frontierName=t=>t==='RU-YEV'?'Jewish Autonomous Oblast':P[t].n
+const pressureStep=10
 function pressureQuote(t){
  if(s.k!=='CHN'||!Object.hasOwn(frontierTerms,t)||!claims.CHN.includes(t))return null
  const [base,cash,industry,pp]=frontierTerms[t],a=s.ai.RUS,china=power(),russia=Math.max(1,round(a.v*aiModifier('RUS',true)*(1+aiTech('RUS')*.08)))
- const odds=clamp(round(base+42*Math.log2(Math.max(1,china)/russia)),2,95)
+ // A recorded 0.29 cooldown proves at least one refusal, even after expiry.
+ const bonus=s.pressureBonus?.[t]??(s.pressureUntil?.[t]?pressureStep:0)
+ const strengthOdds=clamp(round(base+42*Math.log2(Math.max(1,china)/russia)),2,95)
+ const odds=Math.min(100,strengthOdds+bonus)
  const wait=(s.pressureUntil?.[t]||0)-s.m
  const lock=owned(t)?integrated(t)?'Integrated':s.rebels[t]?'Revolt':'Occupied':holder(t)!=='RUS'?'Held by '+W[holder(t)].name:
   !alive('RUS')||turmoil('RUS')?'No government to negotiate with':a.war?'At war with Russia':wait>0?'Retry in '+wait+' mo':''
- return {cost:[cash,0,industry,0,0,pp],china,russia,odds,lock,base}
+ return {cost:[cash,0,industry,0,0,pp],china,russia,odds,lock,base,bonus,strengthOdds}
 }
 function pressurePanel(){
  const {china,russia}=pressureQuote('RU-TY')
  return '<section class="frontier">'+cap('Pressure Russia')+row('Military power · China / Russia',china+' / '+russia)+
-  note('Each demand covers one region. A stronger army raises the odds. Pay on submission, even if refused.')+
+  note('A stronger army raises the odds. Each refusal adds '+pressureStep+' percentage points to that region until Russia agrees. Every attempt costs resources.')+
   Object.keys(frontierTerms).map(t=>{
-   const {odds,cost,lock}=pressureQuote(t)
+   const {odds,cost,lock,bonus}=pressureQuote(t)
    const locate=btn('select:'+t,frontierName(t),'LocateFixed','plain')
    return '<div class="demand">'+locate+(lock?'<span class="'+(integrated(t)?'good':'bad')+'">'+lock+'</span>':
-    btn('pressure:'+t,'Pressure · '+odds+'%','','pressureBtn')+'<div class="prices">'+costText(cost)+'</div>')+'</div>'
+    btn('pressure:'+t,'Pressure · '+odds+'%','','pressureBtn')+'<div class="prices">'+costText(cost)+'</div>')+
+    (bonus&&!owned(t)&&holder(t)==='RUS'?'<small class="pressureGain">+'+bonus+' pts from refusals · '+odds+'% at current strength</small>':'')+'</div>'
   }).join('')+'</section>'
 }
 function pressureAction(t,submit){
  const q=pressureQuote(t)
  if(!q||q.lock||s.loss||s.battle)return
- const {cost,odds,china,russia,base}=q,name=frontierName(t)
+ const {cost,odds,china,russia,base,bonus,strengthOdds}=q,name=frontierName(t)
  if(!submit){
   if(dialog)return
-  showDialog('pressure',name,row('Military power · China / Russia',china+' / '+russia)+row('At equal strength',base+'%')+row('Acceptance chance',odds+'%')+bar(odds)+
-   note('If Moscow agrees, this region joins China immediately and counts toward your ambition. A refusal costs 8 relations and blocks this demand for 12 months. Other regions remain available.')+
+  showDialog('pressure',name,row('Military power · China / Russia',china+' / '+russia)+row('Base at equal strength',base+'%')+
+   (bonus?row('Odds at current strength',strengthOdds+'%')+row('Previous refusals','+'+bonus+' pts'):'')+row('Acceptance chance',odds+'%')+bar(odds)+
+   note('If Moscow agrees, this region joins China immediately.'+(odds===100?' Acceptance is guaranteed.':' A refusal costs up to 8 relations. Retry in 12 months with +'+pressureStep+' percentage points for this region. Bonuses stack up to 100% acceptance.'))+
    note('Every attempt costs '+cost[0]+' treasury, '+cost[2]+' industry and '+cost[5]+' political power.')+
-   (avail(cost)?big('submitPressure:'+t,'Submit demand'):bad('Insufficient resources: '+res.filter((_,i)=>s.r[i]<cost[i]).join(', ')))+btn('close','Cancel'),'Pressure Russia')
+   (avail(cost)?btn('submitPressure:'+t,'<span>Submit demand</span>','','primary big submitDemand'):bad('Insufficient resources: '+res.filter((_,i)=>s.r[i]<cost[i]).join(', ')))+btn('close','Cancel'),'Pressure Russia')
   return
  }
  if(dialog!=='pressure'||!modal.querySelector('[data-act="submitPressure:'+t+'"]')||!avail(cost))return
  pay(cost)
  const accepted=rand(100)<odds
  if(accepted){
+  delete s.pressureBonus?.[t];delete s.pressureUntil?.[t]
   acquire(t,true)
   if(page==='Foreign'&&sel===t){foreign=s.k;switchPage('Region')}
  }else{
   s.ai.RUS.rel=Math.max(0,s.ai.RUS.rel-8)
   s.pressureUntil??={};s.pressureUntil[t]=s.m+12
+  s.pressureBonus??={};s.pressureBonus[t]=bonus+pressureStep
  }
  const msg=accepted?'Russia agreed to transfer '+name+'. The region is now integrated.':'Russia refused to transfer '+name+'. Relations fell by up to 8 points. Retry this region in 12 months.'
  log(msg);render()
- showDialog('pressureResult',accepted?'Demand accepted':'Demand refused',note(msg)+row('Acceptance chance',odds+'%')+row('Resources spent',costText(cost))+big('close','Continue'),'Pressure Russia')
+ showDialog('pressureResult',accepted?'Demand accepted':'Demand refused',note(msg)+row('Acceptance chance',odds+'%')+
+  (accepted?'':row('Refusal bonus','+'+pressureStep+' pts · +'+s.pressureBonus[t]+' pts total')+row('Next chance at current strength',pressureQuote(t).odds+'%'))+
+  row('Resources spent',costText(cost))+big('close','Continue'),'Pressure Russia')
 }
 function browseNations(){
  const list=keys.slice().sort((a,b)=>W[a].name.localeCompare(W[b].name)).map(k=>btn('pick:'+k,'<span class="grow">'+esc(W[k].name)+'<small>'+gov[nations[k][8]][0]+' · '+difficulty(k)+'</small></span><b>'+startStats[k].military+'</b>','','country atlasChoice','data-rating="'+k+'" data-search="'+esc((k+' '+W[k].name+' '+formalName(k)).toLowerCase())+'"')).join('')
@@ -8487,7 +8551,7 @@ function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],'<span tabindex="0" data-rating="'+pick+'">'+difficulty(pick)+'</span>')+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
  const spare=featured.length%2?btn('browse','All nations · '+keys.length,'Globe','browseAll'):''
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.29')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.30')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
@@ -8628,7 +8692,7 @@ function conflictAction(a,b){
  return true
 }
 function fieldNotes(){
- return '<details><summary>Domestic affairs & battlefield alerts</summary><p>In Nation, fund audits to recover tax revenue, spend political power on dialogue or use industry and cash to restore stability. Each program has its own cooldown.</p><p>Under Wars, select any front or recent battle to locate it. Red marks an incoming assault, gold marks your advance and orange marks regional fighting. Enemy armies need a shared border or a coastal target within expedition range. Warnings pause play at least three months before contact. Reinforcements must arrive before the attack month. Taking the staging province cancels the assault.</p><p>Enemies prioritize recovering their homeland. Leave ground troops behind when you advance. Until integration, an empty occupation has zero defense. Integrating allows local recruitment and limited reserve support, and cuts the enemy recapture bonus from 15% to 5%.</p><p>In China’s Ambition, use Pressure Russia to demand one of six regions while at peace with Russia. Each attempt spends treasury, industry and political power. A refusal blocks that region for one year. A stronger army improves your chances.</p><p>Nearby rivals can fight over contested borders from month six. Regional wars cost strength and end in a ceasefire. Winners can take a border province or collect reparations. Capitals, last regions and your campaign objectives are protected. If you enter a regional war, the two rivals disengage.</p></details>'
+ return '<details><summary>Domestic affairs & battlefield alerts</summary><p>In Nation, fund audits to recover tax revenue, spend political power on dialogue or use industry and cash to restore stability. Each program has its own cooldown.</p><p>Under Wars, select any front or recent battle to locate it. Red marks an incoming assault, gold marks your advance and orange marks regional fighting. Enemy armies need a shared border or a coastal target within expedition range. Warnings pause play at least three months before contact. Reinforcements must arrive before the attack month. Taking the staging province cancels the assault.</p><p>Enemies prioritize recovering their homeland. Leave ground troops behind when you advance. Until integration, an empty occupation has zero defense. Integrating allows local recruitment and limited reserve support, and cuts the enemy recapture bonus from 15% to 5%.</p><p>In China’s Ambition, use Pressure Russia to demand one of six regions while at peace with Russia. Each attempt spends treasury, industry and political power. A refusal blocks that region for one year and adds '+pressureStep+' percentage points to future attempts there until Russia agrees. Your army’s relative strength still matters. Total acceptance can reach 100%.</p><p>Nearby rivals can fight over contested borders from month six. Regional wars cost strength and end in a ceasefire. Winners can take a border province or collect reparations. Capitals, last regions and your campaign objectives are protected. If you enter a regional war, the two rivals disengage.</p></details>'
 }
 
 function nameDialog(){
