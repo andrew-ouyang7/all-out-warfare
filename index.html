@@ -9823,6 +9823,7 @@ function tick(){
  unrestMonth(notes);reputationMonth(notes);rivalMonth(notes)
  allianceMonth()
  worldMonth()
+ regionSuccession()
  for(const [t,r] of Object.entries(s.freeRegions))if(r.since===s.m&&r.aid&&r.parent!==s.k)notes.push(P[t].n+' is independent. Relations: '+s.ai[holder(t)].rel+'/100.'+(s.ai[holder(t)].rel>=unionTrust?' Select the region to annex peacefully.':''))
  if(s.timeline.occupations?.length)notes.push(...s.timeline.occupations.splice(0))
  if(s.m>=s.nextEvent&&s.event==null){s.event=rand(events.length);s.nextEvent=s.m+12+rand(14)}
@@ -9846,6 +9847,7 @@ function setupForeign(){
  s.freeRegions??={}
  for(const t of Object.keys(s.freeRegions))registerRegion(t)
  foreignLeaders()
+ for(const [t,r] of Object.entries(s.freeRegions))if(!s.ai['@'+t].leader)regionLeader(t,r.since??s.m)
  s.foreignUnrest??={};s.uprisings??={};s.networks??={}
  for(const k of keys){
   const a=s.ai[k]
@@ -9894,8 +9896,9 @@ function secede(t,r){
  s.ai[id]={dead:false,cities:{},seat:t,rel,v:r.strength,alert:0,war:false}
  peacefulTransfer(t,id)
  s.freeRegions[t]={parent,aid:r.aid||0,since:s.m}
+ const leader=regionLeader(t,s.m)
  delete s.garrisonLoss[t];delete s.pendingCities[t]
- const msg=P[t].n+' won independence from '+W[parent].name+' after three victories. Relations: '+rel+'/100.'+(rel>=unionTrust?' Peaceful annexation available.':'')
+ const msg=P[t].n+' won independence from '+W[parent].name+' after three victories. '+leader.name+' (Rebel Leader). Relations: '+rel+'/100.'+(rel>=unionTrust?' Peaceful annexation available.':'')
  battleReport(t,'Independence',msg,parent===s.k||!!r.aid);s.world.bulletin={text:msg,t,until:s.m+3}
  return msg
 }
@@ -9919,7 +9922,8 @@ function revoltProgress(r){
 }
 function regionDiplomacy(t){
  const r=s.freeRegions[t],a=s.ai[holder(t)]
- return cap('Independent region')+row('Former government',W[r.parent].name)+row('Aid shipments',r.aid)+row('Relations',a.rel+' / 100')+bar(a.rel)+action('unionRegion:'+t,'Annex peacefully','Flag',[],'90 relations · Immediate integration without war.',a.rel<unionTrust?'Requires 90 relations':'')+action('regionAid:'+t,'Offer reconstruction aid','Coins',fundCost,'+10 relations · Once per month',a.rel>=100?'Maximum relations':a.cd===s.m?'Already sent this month':'')
+ const l=a.leader
+ return cap('Independent region')+row('Leader',esc(l.name))+row('Ruling faction',factions[l.party].name)+row('Age',l.age+Math.floor((s.m-l.start)/12))+row('Former government',W[r.parent].name)+row('Aid shipments',r.aid)+row('Relations',a.rel+' / 100')+bar(a.rel)+action('unionRegion:'+t,'Annex peacefully','Flag',[],'90 relations · Immediate integration without war.',a.rel<unionTrust?'Requires 90 relations':'')+action('regionAid:'+t,'Offer reconstruction aid','Coins',fundCost,'+10 relations · Once per month',a.rel>=100?'Maximum relations':a.cd===s.m?'Already sent this month':'')
 }
 const turmoil=k=>!!s.ai[k]?.anarchy
 const aiOrder=k=>s.ai[k]?.edict||''
@@ -11729,6 +11733,7 @@ function formalName(k){
  return governmentTitle(s.gov)
 }
 const factions={
+ rebel:{name:'Rebel Leader',effect:'Led the uprising that secured independence.'},
  democratic:{name:'Democratic Party',effect:'Civic programs reduce local unrest by 1 per month in all loyal regions.',calm:1},
  republican:{name:'Republican Party',effect:'Defense spending increases military power by 8%.',force:1.08},
  cpc:{name:'Communist Party of China',effect:'Mobilization shortens the march against rebels by one month and adds 10 percentage points to suppression chances.',order:10},
@@ -13138,7 +13143,7 @@ namePool('MDG','Hery Lala Andry Fara Tiana','Rakoto Ranaivo Rabe Randria Razafy'
 namePool('MUS SYC','Marie Jean Alain Paul Anita','Hoareau Payet Pillay Morel Renaud')
 
 const nameKey=name=>name.trim().replace(/\s+/g,' ').normalize('NFKC').toLowerCase()
-function campaignNameFor(k,used=new Set(),random=Math.random){
+function campaignNameFor(k,used=new Set(),random=Math.random,requiredExclusions){
  const {given,family}=namePools[k],count=given.length*family.length,start=Math.floor(random()*count)
  // A bounded scan also handles a constant random source or a custom player name.
  for(let offset=0;offset<count;offset++){
@@ -13148,6 +13153,7 @@ function campaignNameFor(k,used=new Set(),random=Math.random){
   const name=first+' '+last
   if(!used.has(nameKey(name)))return name
  }
+ if(requiredExclusions)return campaignNameFor(k,requiredExclusions,random)
  throw Error('No unused leader names for '+k)
 }
 function heirName(k,name,random=Math.random){
@@ -13155,9 +13161,28 @@ function heirName(k,name,random=Math.random){
  return pool[Math.floor(random()*pool.length)]+' '+name.split(' ').at(-1)
 }
 const foreignForm=k=>k==='UNK'&&s.kosovo?.status==='independent'?4:nations[k][8]
-function makeForeignLeader(k,name,random){
+function makeForeignLeader(k,name,random,party){
  const form=foreignForm(k),bg=form===6?1:Math.floor(random()*5)
- return {name,bg,age:36+Math.floor(random()*28),party:partyFor(k,form,random),a:stats.map((_,i)=>7+Math.floor(random()*7)+(i===bg?5:0)),start:s.m,term:42+Math.floor(random()*13)}
+ return {name,bg,age:36+Math.floor(random()*28),party:party??partyFor(k,form,random),a:stats.map((_,i)=>7+Math.floor(random()*7)+(i===bg?5:0)),start:s.m,term:42+Math.floor(random()*13)}
+}
+function regionLeader(t,start){
+ const {parent}=s.freeRegions[t],a=s.ai['@'+t],random=dice(provinceSeed('rebel:'+t+':'+start))
+ const used=new Set([nameKey(s.leader.name)])
+ for(const country of Object.values(s.ai))if(country.leader)used.add(nameKey(country.leader.name))
+ // Several states may share a small name pool. Always exclude the former ruler.
+ const avoid=new Set([nameKey((parent===s.k?s:s.ai[parent]).leader.name)])
+ if(a.leader)avoid.add(nameKey(a.leader.name))
+ const name=campaignNameFor(parent,used,random,avoid)
+ a.leader={...makeForeignLeader(parent,name,random,'rebel'),start}
+ return a.leader
+}
+function regionSuccession(){
+ for(const t of Object.keys(s.freeRegions)){
+  const l=s.ai['@'+t].leader
+  if(l.age+Math.floor((s.m-l.start)/12)<90)continue
+  const next=regionLeader(t,s.m),text=P[t].n+' · '+next.name+' succeeded '+l.name+' (Rebel Leader).'
+  log(text);s.leadershipNews??=[];s.leadershipNews.unshift([date(),text]);s.leadershipNews.length=Math.min(150,s.leadershipNews.length)
+ }
 }
 function foreignLeaders(){
  const taken=new Set([nameKey(s.leader.name)])
@@ -14967,7 +14992,7 @@ function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],briefings[pick]?'<span tabindex="0" data-rating="'+pick+'">Campaign · '+difficulty(pick)+'</span>':stars33(pick))+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
  const spare=featured.length%2?btn('browse','All nations · '+keys.length,'Globe','browseAll'):''
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.40')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.41')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
@@ -15452,17 +15477,35 @@ document.addEventListener('input',e=>{
 // One audio graph per window. The music transports remain independent.
 // Start time, starting and final pitch, length, peak gain, waveform.
 const effectNotes={
- click:[[0,1720,1050,.042,.17,'triangle'],[0,3150,2980,.028,.045],[.004,860,640,.048,.09]],
+ click:[[0,2050,1180,.019,.39,'triangle'],[.002,900,580,.023,.24],[.043,2850,1820,.014,.23,'triangle']],
  select:[[0,620,580,.075,.16,'triangle'],[.045,925,925,.12,.115]],
  confirm:[[0,520,520,.10,.15],[.055,780,780,.15,.14,'triangle']],
  back:[[0,760,410,.075,.15,'triangle']],
- shortage:[[0,260,183,.115,.23,'triangle'],[.125,205,135,.155,.24,'triangle']],
- war:[[0,175,54,.32,.38],[0,390,85,.085,.16,'triangle'],[.155,136,51,.38,.34]],
+ shortage:[[0,485,320,.14,.76,'triangle'],[0,970,640,.12,.18],[.156,388,246,.19,.81,'triangle'],[.156,776,492,.16,.18]],
+ war:[[0,196,72,.45,.68],[0,388,145,.28,.33,'triangle'],[.235,182,66,.55,.76],[.235,374,135,.34,.34,'triangle']],
  build:[[0,458,425,.09,.18,'triangle'],[.085,688,680,.19,.17],[.085,1380,1360,.12,.05]],
  research:[[0,784,784,.18,.12],[.09,1175,1175,.29,.13],[.09,2350,2350,.13,.035]],
  ready:[[0,392,392,.085,.2,'triangle'],[.105,392,392,.075,.16,'triangle'],[.2,523,523,.18,.19,'triangle']]
 }
 let effectsContext,effectsBus,nextCue=0
+// Short mechanical transients for a switch and the attack of a drum strike.
+const transientBuffers=new WeakMap()
+function effectTransient(ac,t,drum,level){
+ if(!transientBuffers.has(ac))transientBuffers.set(ac,{})
+ const cache=transientBuffers.get(ac),key=drum?'drum':'switch'
+ if(!cache[key]){
+  const n=Math.ceil(ac.sampleRate*(drum?.095:.014)),buf=ac.createBuffer(1,n,ac.sampleRate),out=buf.getChannelData(0)
+  const random=dice(4169);let last=0
+  for(let i=0;i<n;i++){
+   const v=random()*2-1
+   out[i]=(drum?v:(v-last)*.65)*Math.exp(-5*i/n);last=v
+  }
+  cache[key]=buf
+ }
+ const src=ac.createBufferSource(),gain=ac.createGain()
+ src.buffer=cache[key];gain.gain.value=level;src.connect(gain);gain.connect(effectsBus)
+ src.onended=()=>{src.disconnect();gain.disconnect()};src.start(t)
+}
 const lastEffect=new Map()
 const effectsLevel=()=>prefs.effects&&!(prefs.background&&document.hidden)?prefs.master*prefs.effectLevel/10000:0
 function syncEffects(){
@@ -15476,7 +15519,14 @@ function uiFeedback(kind,preview=false){
  try{
   if(!effectsContext){
    effectsContext=new AudioAPI({latencyHint:'interactive'})
-   effectsBus=effectsContext.createGain();effectsBus.gain.value=effectsLevel();effectsBus.connect(effectsContext.destination)
+   effectsBus=effectsContext.createGain();effectsBus.gain.value=effectsLevel()
+   // No compressor attack time: preserve very short switch transients.
+   const limiter=effectsContext.createWaveShaper()
+   limiter.curve=Float32Array.from({length:2049},(_,i)=>{
+    const x=i/1024-1
+    return Math.abs(x)<=.75?x:Math.sign(x)*(.75+.24*Math.tanh((Math.abs(x)-.75)/.24))
+   })
+   effectsBus.connect(limiter);limiter.connect(effectsContext.destination)
   }
   const ac=effectsContext
   if(ac.state!=='running')ac.resume().catch(()=>{})
@@ -15485,10 +15535,14 @@ function uiFeedback(kind,preview=false){
   lastEffect.set(kind,now)
   const start=completion?Math.max(now,nextCue):now
   if(completion)nextCue=start+.24
+  if(kind==='click'){effectTransient(ac,start,false,.68);effectTransient(ac,start+.043,false,.4)}
+  if(kind==='war'){effectTransient(ac,start,true,.25);effectTransient(ac,start+.235,true,.3)}
+  const strong=kind==='war'||kind==='shortage',scale=strong||kind==='click'?1:3.2
   for(const [delay,hz,end,length,peak,wave='sine'] of effectNotes[kind]){
    const t=start+delay,osc=ac.createOscillator(),env=ac.createGain()
    osc.type=wave;osc.frequency.setValueAtTime(hz,t);osc.frequency.exponentialRampToValueAtTime(end,t+length)
-   env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(peak,t+.002)
+   env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(peak*scale,t+(kind==='click'?.0005:.002))
+   env.gain.exponentialRampToValueAtTime(peak*scale*.5,t+length*(strong?.38:.16))
    env.gain.exponentialRampToValueAtTime(.0001,t+length)
    osc.connect(env);env.connect(effectsBus);osc.start(t);osc.stop(t+length+.005)
    osc.onended=()=>{osc.disconnect();env.disconnect()}
