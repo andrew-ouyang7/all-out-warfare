@@ -9847,7 +9847,11 @@ function setupForeign(){
  s.freeRegions??={}
  for(const t of Object.keys(s.freeRegions))registerRegion(t)
  foreignLeaders()
- for(const [t,r] of Object.entries(s.freeRegions))if(!s.ai['@'+t].leader)regionLeader(t,r.since??s.m)
+ for(const [t,r] of Object.entries(s.freeRegions)){
+  const l=s.ai['@'+t].leader
+  if(!l)regionLeader(t,r.since??s.m)
+  else if(namePools[r.namePool??r.parent]!==namePools[regionNames(t)])l.name=regionLeaderName(t,l.start)
+ }
  s.foreignUnrest??={};s.uprisings??={};s.networks??={}
  for(const k of keys){
   const a=s.ai[k]
@@ -9891,7 +9895,9 @@ function registerRegion(t){
  return id
 }
 function secede(t,r){
- const parent=holder(t),id=registerRegion(t),rel=Math.min(100,(r.aid||0)*30)
+ const parent=holder(t)
+ if(joinsIreland(t,parent))return joinIreland(parent,r)
+ const id=registerRegion(t),rel=Math.min(100,(r.aid||0)*30)
  if(s.unitedUlster&&t===ulster)separateUlster()
  s.ai[id]={dead:false,cities:{},seat:t,rel,v:r.strength,alert:0,war:false}
  peacefulTransfer(t,id)
@@ -10075,7 +10081,7 @@ function intelAction(id,t){
   }else msg='Local councils refused. Try again next month.'
  }else if(id==='finance'){
   const r=s.uprisings[t];r.strength+=35;r.funded=s.m;r.aid=(r.aid||0)+1;a.rel=Math.max(0,a.rel-20)
-  msg=P[t].n+' · Rebel strength +35. Future relations: '+Math.min(100,r.aid*30)+'/100. Government relations −20.'
+  msg=P[t].n+' · Rebel strength +35. '+(joinsIreland(t,k)?'Victory reunites Northern Ireland with Ireland.':'Future relations: '+Math.min(100,r.aid*30)+'/100.')+' Government relations −20.'
  }else{
   s.networks[t]=s.m+2;s.foreignUnrest[t]=Math.min(100,s.foreignUnrest[t]+35)
   const caught=rand(100)<35;if(caught)a.rel=Math.max(0,a.rel-15)
@@ -10092,7 +10098,7 @@ function intelUI(t){
  const k=holder(t),r=s.uprisings[t]
  return cap('Intelligence · '+P[t].n)+foreignStatus(k)+row('Local unrest',foreignWarning(t)?'<span class="bad">'+localUnrest(t)+'%</span>':localUnrest(t)+'%')+bar(localUnrest(t))+(!r&&foreignWarning(t)?bad(foreignWarning(t)):'')+
  (turmoil(k)?action('takeover:'+t,'Attempt annexation','Flag',[],'Land border or coast within '+fmt(annexRange)+' km · 45% each month · '+takeoverTargets(t).map(u=>P[u].n).join(', ')+'. Foreign land requires integration.',intelLock('takeover',t)):
- r?bad('Mutiny · '+r.strength+' strength · −4 stability/month')+revoltProgress(r)+row('Next clash',Math.max(0,(r.next??s.m+2)-s.m)+' mo')+row('Relations at independence',Math.min(100,(r.aid||0)*30)+' / 100')+action('finance:'+t,'Fund mutiny','Coins',fundCost,'+35 strength · +30 future relations · −20 government relations · Once per month. At 90 relations you can annex peacefully after independence.',intelLock('finance',t)):
+ r?bad('Mutiny · '+r.strength+' strength · −4 stability/month')+revoltProgress(r)+row('Next clash',Math.max(0,(r.next??s.m+2)-s.m)+' mo')+(joinsIreland(t,k)?note('After three victories Northern Ireland joins Ireland directly. Funding supports reunification and grants no annexation rights.'):row('Relations at independence',Math.min(100,(r.aid||0)*30)+' / 100'))+action('finance:'+t,'Fund mutiny','Coins',fundCost,joinsIreland(t,k)?'+35 strength · −20 government relations · Once per month':'+35 strength · +30 future relations · −20 government relations · Once per month. At 90 relations you can annex peacefully after independence.',intelLock('finance',t)):
  action('infiltrate:'+t,'Espionage','Radar',spyCost,'+35 unrest even if detected · 35% detection risk (−15 relations) · 2 mo cooldown',intelLock('infiltrate',t))+note(aiShield(k)?'New mutinies are blocked by national order.':'At 75% unrest: 30% monthly mutiny risk, rising to 60% below 40 stability.'))
 }
 
@@ -12759,6 +12765,21 @@ function restorationUI(g){
 }
 
 const ulster='IE-U',north='GB-NIR',irishBaseline=round(indicators.IRL[1]*1e6)
+const joinsIreland=(t,parent)=>t===north&&parent!==s.k&&parent!=='IRL'&&(s.k==='IRL'||alive('IRL'))
+function joinIreland(parent,r){
+ const level=s.ai[parent].cities[north]||1
+ peacefulTransfer(north,'IRL')
+ delete s.garrisonLoss[north];delete s.pendingCities[north]
+ if(s.k==='IRL'){
+  s.cities[north].lv=level
+  uniteUlster()
+ }else s.ai.IRL.cities[north]=level
+ const t=s.unitedUlster?ulster:north
+ const text='Northern Ireland broke away from '+W[parent].name+' after three rebel victories and joined Ireland.'
+ battleReport(t,'Reunification',text,s.k==='IRL'||!!r.aid)
+ s.world.bulletin={text,t,until:s.m+3}
+ return text
+}
 let ulsterMap=false
 function irishGrowth(){
  const cities=homes.IRL.filter(integrated).flatMap(towns)
@@ -13165,14 +13186,21 @@ function makeForeignLeader(k,name,random,party){
  const form=foreignForm(k),bg=form===6?1:Math.floor(random()*5)
  return {name,bg,age:36+Math.floor(random()*28),party:party??partyFor(k,form,random),a:stats.map((_,i)=>7+Math.floor(random()*7)+(i===bg?5:0)),start:s.m,term:42+Math.floor(random()*13)}
 }
-function regionLeader(t,start){
- const {parent}=s.freeRegions[t],a=s.ai['@'+t],random=dice(provinceSeed('rebel:'+t+':'+start))
+// Occupation and historical administration do not change the local name pool.
+const regionNames=t=>t===north?'IRL':P[t].h
+function regionLeaderName(t,start,random=dice(provinceSeed('rebel:'+t+':'+start))){
+ const {parent}=s.freeRegions[t],a=s.ai['@'+t]
  const used=new Set([nameKey(s.leader.name)])
  for(const country of Object.values(s.ai))if(country.leader)used.add(nameKey(country.leader.name))
  // Several states may share a small name pool. Always exclude the former ruler.
  const avoid=new Set([nameKey((parent===s.k?s:s.ai[parent]).leader.name)])
  if(a.leader)avoid.add(nameKey(a.leader.name))
- const name=campaignNameFor(parent,used,random,avoid)
+ s.freeRegions[t].namePool=regionNames(t)
+ return campaignNameFor(regionNames(t),used,random,avoid)
+}
+function regionLeader(t,start){
+ const {parent}=s.freeRegions[t],a=s.ai['@'+t],random=dice(provinceSeed('rebel:'+t+':'+start))
+ const name=regionLeaderName(t,start,random)
  a.leader={...makeForeignLeader(parent,name,random,'rebel'),start}
  return a.leader
 }
@@ -14992,7 +15020,7 @@ function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],briefings[pick]?'<span tabindex="0" data-rating="'+pick+'">Campaign · '+difficulty(pick)+'</span>':stars33(pick))+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
  const spare=featured.length%2?btn('browse','All nations · '+keys.length,'Globe','browseAll'):''
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.41')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.42')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
