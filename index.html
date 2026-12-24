@@ -65,7 +65,6 @@ input[type=range]{accent-color:var(--gold);height:19px;margin:0;padding:0;cursor
 .roman .onward{font:600 18px Cinzel,Georgia,serif;color:#5a1014;background:linear-gradient(#ffe4a2,#d4a350);border-color:#ffe3a0}
 .roman .onward:hover{filter:brightness(1.1)}.romanFlag{background:#871420}
 
-.effectSamples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:6px;margin-top:10px}.effectSamples button{font-size:13px;justify-content:flex-start;padding:7px}.soundSettings summary{color:var(--gold);cursor:pointer}
 #unitTip{position:fixed;z-index:1150;pointer-events:none;width:min(305px,calc(100vw - 14px));padding:12px 15px;background:var(--metal);color:#ffedc7;border:1px solid #d3ac70;box-shadow:inset 0 0 0 3px #17181299,0 5px 16px #15110677;border-radius:3px;font:15px/1.25 Plex,sans-serif}
 #unitTip strong{display:flex;gap:9px;align-items:center;font:20px Caslon,Georgia,serif;color:#ffe1a2}
 #unitTip small{display:block;font:13px/1.55 Plex,sans-serif;color:#d5c8a9}
@@ -9824,6 +9823,7 @@ function tick(){
  unrestMonth(notes);reputationMonth(notes);rivalMonth(notes)
  allianceMonth()
  worldMonth()
+ for(const [t,r] of Object.entries(s.freeRegions))if(r.since===s.m&&r.aid&&r.parent!==s.k)notes.push(P[t].n+' is independent. Relations: '+s.ai[holder(t)].rel+'/100.'+(s.ai[holder(t)].rel>=unionTrust?' Select the region to annex peacefully.':''))
  if(s.timeline.occupations?.length)notes.push(...s.timeline.occupations.splice(0))
  if(s.m>=s.nextEvent&&s.event==null){s.event=rand(events.length);s.nextEvent=s.m+12+rand(14)}
  ordersMonth(notes)
@@ -9843,6 +9843,8 @@ for(const k of keys){
  Object.defineProperty(W[k],'name',{enumerable:true,get:()=>s?.k===k&&s.win&&restorations[k]?restorations[k].name:s?.ai?.[k]?.realm||original})
 }
 function setupForeign(){
+ s.freeRegions??={}
+ for(const t of Object.keys(s.freeRegions))registerRegion(t)
  foreignLeaders()
  s.foreignUnrest??={};s.uprisings??={};s.networks??={}
  for(const k of keys){
@@ -9851,6 +9853,73 @@ function setupForeign(){
   a.progress??=0
  }
  for(const t of ids)s.foreignUnrest[t]??=12+provinceSeed(t)%30
+ for(const [t,r] of Object.entries(s.uprisings)){
+  r.next??=s.m+2;r.wins??=0;r.aid??=r.funded!=null?1:0
+  r.troops??=opposition(t,r.k)
+  if(!s.battle)haltFronts(t)
+ }
+}
+const revoltWins=3,unionTrust=90
+const blockedBase=t=>!!(s.rebels?.[t]||s.uprisings?.[t]||s.freeRegions?.[t])
+function loyalBase(k,preferred){
+ const valid=t=>t&&holder(t)===k&&!blockedBase(t)
+ return valid(preferred)?preferred:(k===s.k?s.owned:foreignLand(k)).find(valid)
+}
+function haltFronts(t){
+ for(const k of keys){
+  const a=s.ai[k]
+  if(a.relief)a.relief=a.relief.filter(r=>!r.units||((r.base||W[r.from].home)!==t&&r.target!==t))
+  if(a.raid&&(a.raid.from===t||a.raid.t===t)){delete a.raid;a.next=s.m+5;log(W[k].name+' halted its offensive after the mutiny in '+P[t].n+'.')}
+ }
+ for(const f of [...s.world.fronts])if(f.from===t||f.t===t)stopConflict(f,true)
+ if(s.op?.kind==='attack'&&s.op.t===t){s.op=null;log('Advance halted: rebels took control of '+P[t].n+'.')}
+}
+function startUprising(t,k){
+ const a=s.ai[k],troops=opposition(t,k),n=sum(troops)
+ s.uprisings[t]={k,strength:55+Math.min(30,n*3),troops,next:s.m+2,wins:0,aid:0}
+ a.v-=Math.min(a.v*.12,n*2);a.st-=7
+ haltFronts(t)
+ battleReport(t,'Mutiny',P[t].n+' · '+n+' local units joined the rebels against '+W[k].name+'.')
+}
+// Single-province states have their own holder without changing the starting roster.
+function registerRegion(t){
+ const id='@'+t
+ Object.defineProperty(W,id,{configurable:true,value:{name:P[t].n,home:t,region:W[P[t].h].region,capital:P[t].c}})
+ homes[id]=[t]
+ return id
+}
+function secede(t,r){
+ const parent=holder(t),id=registerRegion(t),rel=Math.min(100,(r.aid||0)*30)
+ if(s.unitedUlster&&t===ulster)separateUlster()
+ s.ai[id]={dead:false,cities:{},seat:t,rel,v:r.strength,alert:0,war:false}
+ peacefulTransfer(t,id)
+ s.freeRegions[t]={parent,aid:r.aid||0,since:s.m}
+ delete s.garrisonLoss[t];delete s.pendingCities[t]
+ const msg=P[t].n+' won independence from '+W[parent].name+' after three victories. Relations: '+rel+'/100.'+(rel>=unionTrust?' Peaceful annexation available.':'')
+ battleReport(t,'Independence',msg,parent===s.k||!!r.aid);s.world.bulletin={text:msg,t,until:s.m+3}
+ return msg
+}
+function rebelWin(t,r){
+ r.wins=(r.wins||0)+1
+ if(r.wins>=revoltWins)return secede(t,r)
+ const msg=P[t].n+' · Rebels defeated government troops. '+r.wins+'/'+revoltWins+' victories toward independence.'
+ battleReport(t,'Rebel victory',msg);return msg
+}
+function fightUprising(t,r){
+ if(s.m<r.next)return
+ r.next=s.m+2
+ const a=s.ai[r.k],odds=clamp(round(50+(r.strength-55)*.5-Math.min(20,a.v/15)+(a.st<40?12:0)),20,90)
+ if(rand(100)<odds){a.v*=.94;r.strength=Math.max(1,r.strength-6);rebelWin(t,r);return}
+ r.strength-=35
+ if(r.strength<=0){delete s.uprisings[t];s.foreignUnrest[t]=35;battleReport(t,'Suppressed',W[r.k].name+' suppressed the mutiny in '+P[t].n+'.')}
+ else battleReport(t,'Counteroffensive',W[r.k].name+' defeated rebels in '+P[t].n+' · '+r.strength+' strength left.')
+}
+function revoltProgress(r){
+ return row('Rebel victories',(r.wins||0)+' / '+revoltWins)+row('Defectors',sum(r.troops||[]))+note('Three victories in this uprising secure independence. Local troops fight the government and cannot deploy abroad.')
+}
+function regionDiplomacy(t){
+ const r=s.freeRegions[t],a=s.ai[holder(t)]
+ return cap('Independent region')+row('Former government',W[r.parent].name)+row('Aid shipments',r.aid)+row('Relations',a.rel+' / 100')+bar(a.rel)+action('unionRegion:'+t,'Annex peacefully','Flag',[],'90 relations · Immediate integration without war.',a.rel<unionTrust?'Requires 90 relations':'')+action('regionAid:'+t,'Offer reconstruction aid','Coins',fundCost,'+10 relations · Once per month',a.rel>=100?'Maximum relations':a.cd===s.m?'Already sent this month':'')
 }
 const turmoil=k=>!!s.ai[k]?.anarchy
 const aiOrder=k=>s.ai[k]?.edict||''
@@ -9950,15 +10019,14 @@ function foreignMonth(k){
   s.foreignUnrest[t]=clamp(s.foreignUnrest[t]+delta,0,100)
   if(r){
    a.st-=4
-   r.strength-=5+Math.min(6,Math.floor(a.v/70))+rand(4)
-   if(r.strength<=0){delete s.uprisings[t];s.foreignUnrest[t]=35;log(W[k].name+' suppressed the mutiny in '+P[t].n+'.')}
+   fightUprising(t,r)
+   if(a.dead||a.stateless)return false
   }else if(!aiShield(k)&&s.foreignUnrest[t]>=75&&rand(100)<(a.st<40?60:30)){
-   s.uprisings[t]={k,strength:55};a.st-=7
-   log('Mutiny in '+P[t].n+' · '+W[k].name+'.')
+   startUprising(t,k)
   }
  }
  if(a.st<=0){collapse(k);return false}
- ambitionAI(k,land);return true
+ ambitionAI(k,land.filter(t=>holder(t)===k));return true
 }
 const spyCost=[85,6],fundCost=[110,0,20]
 function takeoverTargets(t){
@@ -9967,7 +10035,7 @@ function takeoverTargets(t){
  return list
 }
 function intelLock(id,t){
- if(!P[t]||owned(t))return 'Select a foreign province'
+ if(!P[t]||owned(t)||s.freeRegions[t])return 'Select a foreign province'
  const k=holder(t),a=s.ai[k],r=s.uprisings[t]
  if(id==='takeover')return !a.anarchy?'Government in control':s.op?'Finish the active order':!canReachAnarchy(t)?'Requires an adjacent integrated province or an integrated coast within '+fmt(annexRange)+' km':a.attempt===s.m?'Try again next month':''
  if(a.anarchy)return 'No central government'
@@ -9975,6 +10043,20 @@ function intelLock(id,t){
  return r?'Mutiny in progress':s.networks[t]>s.m?'Network recovering · '+(s.networks[t]-s.m)+' mo':''
 }
 function intelAction(id,t){
+ if(id==='unionRegion'||id==='regionAid'){
+  if(!s.freeRegions[t]||holder(t)!=='@'+t)return true
+  const k=holder(t),a=s.ai[k]
+  if(id==='regionAid'){
+   if(a.cd===s.m||a.rel>=100||!avail(fundCost))return true
+   pay(fundCost);a.rel=Math.min(100,a.rel+10);a.cd=s.m;render();return true
+  }
+  if(a.rel<unionTrust)return true
+  const lv=a.cities[t];pause();peacefulTransfer(t,s.k)
+  if(lv)s.cities[t].lv=lv;else delete s.cities[t]
+  delete s.freeRegions[t];delete s.ai[k];delete s.occ[t]
+  if(s.k==='IRL'&&(t===north||t===ulster))uniteUlster()
+  const msg=P[t].n+' joined your country by agreement.';log(msg);select(t);notice(msg);return true
+ }
  if(!['infiltrate','finance','takeover'].includes(id))return false
  if(intelLock(id,t))return true
  const k=holder(t),a=s.ai[k],cost=id==='infiltrate'?spyCost:id==='finance'?fundCost:[]
@@ -9988,8 +10070,8 @@ function intelAction(id,t){
    msg='Annexed '+land.map(u=>P[u].n).join(', ')+'.';select(t)
   }else msg='Local councils refused. Try again next month.'
  }else if(id==='finance'){
-  const r=s.uprisings[t];r.strength+=35;r.funded=s.m;a.rel=Math.max(0,a.rel-20)
-  msg=P[t].n+' · Mutiny strength +35. Relations −20.'
+  const r=s.uprisings[t];r.strength+=35;r.funded=s.m;r.aid=(r.aid||0)+1;a.rel=Math.max(0,a.rel-20)
+  msg=P[t].n+' · Rebel strength +35. Future relations: '+Math.min(100,r.aid*30)+'/100. Government relations −20.'
  }else{
   s.networks[t]=s.m+2;s.foreignUnrest[t]=Math.min(100,s.foreignUnrest[t]+35)
   const caught=rand(100)<35;if(caught)a.rel=Math.max(0,a.rel-15)
@@ -10006,7 +10088,7 @@ function intelUI(t){
  const k=holder(t),r=s.uprisings[t]
  return cap('Intelligence · '+P[t].n)+foreignStatus(k)+row('Local unrest',foreignWarning(t)?'<span class="bad">'+localUnrest(t)+'%</span>':localUnrest(t)+'%')+bar(localUnrest(t))+(!r&&foreignWarning(t)?bad(foreignWarning(t)):'')+
  (turmoil(k)?action('takeover:'+t,'Attempt annexation','Flag',[],'Land border or coast within '+fmt(annexRange)+' km · 45% each month · '+takeoverTargets(t).map(u=>P[u].n).join(', ')+'. Foreign land requires integration.',intelLock('takeover',t)):
- r?bad('Mutiny · '+r.strength+' strength · −4 stability/month')+action('finance:'+t,'Fund mutiny','Coins',fundCost,'+35 rebel strength · −20 relations · Once per month',intelLock('finance',t)):
+ r?bad('Mutiny · '+r.strength+' strength · −4 stability/month')+revoltProgress(r)+row('Next clash',Math.max(0,(r.next??s.m+2)-s.m)+' mo')+row('Relations at independence',Math.min(100,(r.aid||0)*30)+' / 100')+action('finance:'+t,'Fund mutiny','Coins',fundCost,'+35 strength · +30 future relations · −20 government relations · Once per month. At 90 relations you can annex peacefully after independence.',intelLock('finance',t)):
  action('infiltrate:'+t,'Espionage','Radar',spyCost,'+35 unrest even if detected · 35% detection risk (−15 relations) · 2 mo cooldown',intelLock('infiltrate',t))+note(aiShield(k)?'New mutinies are blocked by national order.':'At 75% unrest: 30% monthly mutiny risk, rising to 60% below 40 stability.'))
 }
 
@@ -10323,10 +10405,14 @@ function deployRelief(k,notes){
   if(a.relief.some(r=>!!r.units==troops))continue
   let r={from:i,start:s.m,end:s.m+12}
   if(troops){
+   r.base=loyalBase(i,W[i].home)
+   r.target=loyalBase(j,j===s.k?s.front:sel||W[j].home)
+   if(!r.base||!r.target)continue
+   km=distance(r.base,r.target)
    r.units=clamp(round(v/42),2,5)
    r.arrive=s.m+clamp(Math.ceil(km/1800),1,6)
    r.end=r.arrive+12
-   r.target=j==s.k&&owned(s.front)?s.front:P[sel]&&holder(sel)==j?sel:homes[j].find(t=>holder(t)==j)||W[j].home
+
    s.ai[i].v=Math.max(15,v-r.units)
   }else{
    r.cash=round(36+v*.48);r.industry=round(r.cash*.4);r.gain=round(r.cash/8)
@@ -10357,7 +10443,8 @@ function reliefMonth(notes){
   let r=deployed(k)
   if(!r)continue
   let j=defended(k)
-   if(holder(r.target)!=j)r.target=(j==s.k?s.owned[0]:foreignLand(j)[0])||W[j].home
+   r.target=loyalBase(j,r.target);r.base=loyalBase(r.from,r.base||W[r.from].home)
+   if(!r.target||!r.base){a.relief=a.relief.filter(x=>x!==r);continue}
   if(r.arrive==s.m){
    let msg=W[r.from].name+' arrived in '+P[r.target].n+' · '+r.units+' units defending '+W[j].name+'.'
    log(msg);notes.push(msg)
@@ -10563,7 +10650,7 @@ function diplomaticAction(a,b,c){
  if(a=='trackAid'){
   let r=mission(b)
   if(r){
-   let start=P[W[r.from].home],end=P[r.target]
+   let start=P[r.base||W[r.from].home],end=P[r.target]
    if(r.arrive<=s.m)center(end.x,end.y,14)
    else frameMarch(start,end)
   }
@@ -10919,8 +11006,8 @@ const forceFuel=a=>a[4]*5+a[7]*7+a[8]*11
 const deployable=(a,t)=>a.map((n,i)=>i===3&&!coasts.has(t)?0:n)
 function setupForces(){
  s.mapSeed??=Math.floor(Math.random()*2147483646)+1
- setupForeign()
  s.posts??={};s.garrisonLoss??={}
+ setupForeign()
  if(s.raised&&!Object.keys(s.posts).length)s.posts[s.front]=deployable(forceCopy(s.army),s.front)
  for(const [t,a] of Object.entries(s.posts))if(!coasts.has(t)&&a[3]){
   a[3]=0;storePost(t,a);syncFront()
@@ -11093,7 +11180,7 @@ function plannerView(){
 }
 function issueForce(manual,confirmed=false){
  const {kind,t,from,a}=dispatchPlan,k=holder(t),{j,cost,lock}=deploymentQuote()
- if(s.op||lock||!validForce(a,deployable(kind==='raise'?reserves():fieldForce(from),t)))return
+ if(blockedBase(t)||s.op||lock||!validForce(a,deployable(kind==='raise'?reserves():fieldForce(from),t)))return
  if(kind==='attack'){
   if(!s.ai[k]?.war||owned(t))return
   if(beyondClaim(k,t)){
@@ -11419,7 +11506,7 @@ function indexFrontiers(edges){
 indexFrontiers(boundaries)
 function borderSites(a,b){
  const land=a===s.k?s.owned:foreignLand(a)
- return land.filter(t=>!s.rebels[t]).flatMap(t=>neighbors[t].filter(u=>holder(u)===b&&!s.rebels[u]).map(u=>[t,u]))
+ return land.filter(t=>!blockedBase(t)).flatMap(t=>neighbors[t].filter(u=>holder(u)===b&&!blockedBase(u)).map(u=>[t,u]))
 }
 function setupConflicts(){
  s.world.fronts??=[]
@@ -11434,7 +11521,7 @@ function localWar(k){return s.world.fronts.find(f=>f.a===k||f.b===k)}
 function foreignLand(k){
  return [...homes[k],...(s.ai[k].held||[]),...Object.keys(s.world.ceded).filter(t=>s.world.ceded[t]===k)].filter(t=>holder(t)===k)
 }
-function accessionSites(k){return claims[s.k].filter(t=>holder(t)===k&&!(demands[s.k]?.target===k&&Object.hasOwn(demands[s.k].terms,t)))}
+function accessionSites(k){return claims[s.k].filter(t=>!blockedBase(t)&&holder(t)===k&&!(demands[s.k]?.target===k&&Object.hasOwn(demands[s.k].terms,t)))}
 function borderDispute(k){
  const dispute=flashpoints.find(([a,b])=>a===s.k&&b===k||b===s.k&&a===k)
  return dispute&&borderSites(k,s.k).length&&s.ai[k].rel<15&&!(s.ai[k].truceUntil>s.m)?dispute[2]:''
@@ -11497,11 +11584,11 @@ function transferObjective(a,b,t,peace=false){
 }
 function ambitionFront(eligible){
  for(const a of majors.filter(k=>claims[k].length&&eligible(k)).sort((i,j)=>(s.ai[i].lastPush??-1)-(s.ai[j].lastPush??-1))){
-  const land=foreignLand(a),goals=territoryGoals(a)
+  const land=foreignLand(a).filter(t=>!blockedBase(t)),goals=territoryGoals(a)
   for(const t of goals){
    const b=holder(t)
-    if(reservedFront(a,b)||!eligible(b)||s.ai[b].ally&&s.ai[a].ally)continue
-   const adjacent=neighbors[t].find(u=>holder(u)===a)
+    if(blockedBase(t)||reservedFront(a,b)||!eligible(b)||s.ai[b].ally&&s.ai[a].ally)continue
+   const adjacent=neighbors[t].find(u=>holder(u)===a&&!blockedBase(u))
    const from=adjacent||land.filter(u=>coasts.has(t)&&coasts.has(u)&&distance(u,t)<3500).sort((u,v)=>distance(u,t)-distance(v,t))[0]||land.find(u=>distance(u,t)<1500)
    if(!from)continue
    s.ai[a].lastPush=s.m
@@ -11525,6 +11612,7 @@ function beginConflict(){
  return openFront(a,b,cause,from,t,!!objective,busy)
 }
 function openFront(a,b,cause,from,t,objective,busy){
+ if(blockedBase(from)||blockedBase(t))return false
  const donor=partnerAid(b)&&keys.find(i=>partnerDonor(i,b,a)&&!busy.has(i))
  const supplies=donor&&rand(100)<65?donor:null
  if(supplies)log(W[supplies].name+' supplied '+W[b].name+' · +28 defense for 12 months.')
@@ -11536,7 +11624,7 @@ function openFront(a,b,cause,from,t,objective,busy){
 function worldMonth(){
  for(const f of [...s.world.fronts]){
   const {a,b,t,from}=f
-  if(!alive(a)||!alive(b)||holder(from)!==a||holder(t)!==b||sameBloc(a,b)||s.ai[a].war||s.ai[b].war){stopConflict(f,true);continue}
+  if(blockedBase(from)||blockedBase(t)||!alive(a)||!alive(b)||holder(from)!==a||holder(t)!==b||sameBloc(a,b)||s.ai[a].war||s.ai[b].war){stopConflict(f,true);continue}
   if(s.m<f.next)continue
   const aid=f.supplies&&s.m<f.start+12&&partnerDonor(f.supplies,b,a)
   const won=Math.random()<regionalOdds(a,b,aid?28:0)
@@ -11564,7 +11652,7 @@ function assaultOptions(k){
  const ports=s.owned.filter(t=>coasts.has(t)&&!s.rebels[t]),reach=Math.min(10000,s.ai[k].v*32)
  const lostPorts=ports.filter(t=>P[t].h===k&&!reclaim.some(([,u])=>u===t))
  if(s.ai[k].v>=55&&(lostPorts.length||!land.length)){
-  const bases=foreignLand(k).filter(t=>coasts.has(t)),routes=[]
+  const bases=foreignLand(k).filter(t=>coasts.has(t)&&!blockedBase(t)),routes=[]
   for(const t of ports){
    if(land.length&&!lostPorts.includes(t))continue
    let best=null
@@ -11598,7 +11686,7 @@ function raidPower(k){
 function recoveryFactor(k,t){return P[t].h!==k?1:s.occ[t]?1.15:1.05}
 function enemyMonth(k,notes){
  const a=s.ai[k]
- if(a.raid&&(!owned(a.raid.t)||holder(a.raid.from)!==k||s.rebels[a.raid.t]||!(neighbors[a.raid.from].includes(a.raid.t)||coasts.has(a.raid.from)&&coasts.has(a.raid.t)))){delete a.raid;a.next=s.m+5}
+ if(a.raid&&(!owned(a.raid.t)||holder(a.raid.from)!==k||blockedBase(a.raid.from)||s.rebels[a.raid.t]||!(neighbors[a.raid.from].includes(a.raid.t)||coasts.has(a.raid.from)&&coasts.has(a.raid.t)))){delete a.raid;a.next=s.m+5}
  if(!a.raid){
   if(a.next>s.m+3||!s.owned.length)return
   const plan=assaultOptions(k).map(o=>({...o,empty:!groundForce(stationed(o.t)),weight:localDefense(o.t)+rand(12)})).sort((a,b)=>Number(b.empty)-Number(a.empty)||a.weight-b.weight)[0]
@@ -11799,10 +11887,13 @@ function revolt(t,notes,chance=garrisonPrevention(t)){
   notes.push(msg);battleReport(t,'Prevented',msg,true);return
  }
  delete s.mutiny[t];s.unrest[t]=100
- s.rebels[t]={since:s.m,next:s.m+4,strength:round(48+power()*.32+localLevels(t)*4)}
+ const troops=stationed(t)
+ s.rebels[t]={since:s.m,next:s.m+4,wins:0,troops,strength:round(48+power()*.32+localLevels(t)*4+sum(troops)*4)}
+ s.army=forceDiff(s.army,troops)
+ haltFronts(t)
  lossOfPosition(t)
  for(const k of incoming())if(s.ai[k].raid.t===t){delete s.ai[k].raid;s.ai[k].next=s.m+5}
- const msg='Civil war · '+P[t].n+' mutinied. Production and construction suspended. Negotiate or send the army before unrest spreads.'
+ const msg='Civil war · '+P[t].n+' mutinied. '+sum(troops)+' local units joined the rebels. Production and construction suspended. Negotiate or send the army before unrest spreads.'
  notes.push(msg);battleReport(t,'Revolt',msg,true)
 }
 function restoreControl(t,peaceful){
@@ -11833,7 +11924,7 @@ function finishSuppression(){
   const i=groundBranches.find(i=>order.force[i]>0),loss=blankForce();if(i!=null)loss[i]=1
  loseStability(2);s.rebels[t].strength=Math.max(15,round(s.rebels[t].strength*.8))
   const msg='Rebels held '+P[t].n+'. −2 stability. Their force is weakened. '+lossLine(i!=null?removeTroops(order.from,loss):loss)
- battleReport(t,'Defeat',msg,true);return msg
+ battleReport(t,'Defeat',msg,true);return msg+' '+rebelWin(t,s.rebels[t])
 }
 function unrestMonth(notes){
  if(s.tax===2)loseStability(2)
@@ -12407,8 +12498,8 @@ function historicalFront(a,b,title,notes){
   if(s.ai[a].ally&&s.ai[b].ally)return false
   const sites=borderSites(a,b),target=W[b].home
   // Expeditionary AI fronts use the nearest available base, as in ambition wars.
-  const [from,t]=sites.length?choice(sites):[foreignLand(a).sort((i,j)=>distance(i,target)-distance(j,target))[0],target]
-  if(!from||holder(t)!==b)return false
+  const [from,t]=sites.length?choice(sites):[foreignLand(a).filter(u=>!blockedBase(u)).sort((i,j)=>distance(i,target)-distance(j,target))[0],target]
+  if(!from||blockedBase(t)||holder(t)!==b)return false
   const busy=new Set(partners('war').flatMap(k=>[support(k)?.from,...(s.ai[k].relief||[]).map(r=>r.from)]))
   if(busy.has(a)||busy.has(b))return false
   openFront(a,b,title,from,t,a==='CHN'&&b==='TWN',busy)
@@ -13242,7 +13333,7 @@ function drawOpposition(c){
  c.save();c.font='600 12px Plex';c.textAlign='center';c.textBaseline='middle'
  for(const t of ids){
   const p=P[t],x=X(p.x),y=Y(p.y)
-  if(x<25||x>w-25||y<20||y>h-20||owned(t))continue
+  if(x<25||x>w-25||y<20||y>h-20||owned(t)||blockedBase(t))continue
   const k=holder(t),enemy=s.ai[k].war
   if(!enemy&&t!==sel&&!(z>=24&&mode==='Relations')||turmoil(k))continue
   const a=opposition(t,k),i=branchOrder.filter(i=>a[i]).sort((i,j)=>a[j]-a[i])[0],width=46
@@ -13291,6 +13382,7 @@ function mapCommandAction(action,i){
 function destinationError(t){
  const {from,a}=detachment
  if(!t)return 'Select a land region.'
+ if(blockedBase(t))return 'This region is outside government control.'
  if(t===from)return 'Choose another region.'
  if(!sum(a))return 'Select troops first.'
  if(a[3]&&!coasts.has(t))return 'Fleet requires a coastal destination. Deselect Fleet to move inland.'
@@ -13750,6 +13842,7 @@ function computeGround(k){
   if(k==='UNK')nationColors.SRB='#637f8c'
   else nationColors.UNK=nationColors.SRB
  }
+ if(s)for(const t of Object.keys(s.freeRegions))nationColors[holder(t)]='#489e90'
  const stamp=[!!s,mode,!!shade,prefs.quality,Object.values(nationColors).join(''),s&&Object.keys(s.occ),s&&Object.keys(s.rebels),s&&Object.keys(s.mutiny),s&&Object.keys(s.uprisings),s&&keys.filter(turmoil),s&&mode==='Cities'&&Object.keys(s.cities),s&&(mode==='Unrest'?ids.map(localUnrest):criticalForeign())].join('|')
  return {stamp,borders,nationColors,accent,k,game:s,mode,shade,quality:prefs.quality,month:s?.m}
 }
@@ -13803,7 +13896,7 @@ function renderGround(c,width,height,D,cx,cy,z,borders,k,nationColors,accent,qui
    let color=nationColors[borders.owner[t]]
    if(s){
     if(us&&mode!=='Alliances')color=s.occ[t]?'#b58750':accent
-    if(mode!=='Alliances'&&!us&&P[t].h===k)color='#694346'
+    if(mode!=='Alliances'&&!us&&!s.freeRegions[t]&&P[t].h===k)color='#694346'
     if(mode==='Ambition'&&(claims[k].includes(t)||restorations[k]&&t===k))color=integrated(t)?'#43795f':s.occ[t]?'#928b43':'#e4b04e'
     if(mode==='Cities')color=(us?s.cities[t]:s.ai[holder(t)].cities[t])?'#668968':'#ab8a53'
     if(mode==='Unrest')color=unrestColor(t)
@@ -13983,7 +14076,7 @@ function paint(reuse=false){
    for(let t of sites.sort((a,b)=>priority(b)-priority(a)))if(t!=seat&&(!labeledSeat(t)||sitesByRegion[t][0][0]!==P[t].c))city(t)
    if(s&&z>6)for(const t of sites)for(let j=1;j<towns(t).length;j++)if(!labeledSeat(t)||sitesByRegion[t][j][0]!==P[t].c)city(t,false,j)
  }
- for(let i of countriesByArea){
+ for(let i of s?[...Object.keys(s.freeRegions).map(t=>'@'+t),...countriesByArea]:countriesByArea){
  if(i===k)continue
  if(!s&&countryHits.some(b=>b.featured&&b.k===i))continue
  let d=W[i],v=Math.sqrt(titleArea(i))*z
@@ -14163,13 +14256,14 @@ canvas.onpointerup=e=>{
  if(s&&t&&(!name||city||mode==='Unrest')&&!battle)uiFeedback('select')
  if(s&&battle)act(battle.k?'inspectRaid':'battleSite',battle.k||t)
  else if(s&&city&&city[0]===t&&owned(t)&&towns(t)[city[5]]){s.cities[t].chosen=city[5];select(t)}
+ else if(s&&t&&blockedBase(t))select(t)
  else if(s&&name&&mode!=='Unrest'&&alive(name.k))openProfile(name.k)
  else if(!s&&name&&!t)act('pick',name.k)
  else if(t){if(s)select(t);else act('pick',P[t].h)}
 }
 canvas.onwheel=e=>{e.preventDefault();clearMapTip();zoom(Math.exp(-clamp(e.deltaY,-120,120)*.0025),...screen(e))}
 function drawArmy(c){
- let o=s.op,preview=page=='Foreign'&&(tab=='war'&&!sameBloc(foreign,s.k)||s.ai[foreign].war)
+ let o=s.op,preview=page=='Foreign'&&!blockedBase(sel)&&(tab=='war'&&!sameBloc(foreign,s.k)||s.ai[foreign].war)
  if(!o&&(!preview||!s.raised||detachment))return
  let p=P[o?.from||s.front],q=o?P[o.t]:preview?P[sel]:null
  if(!p)return
@@ -14204,7 +14298,7 @@ function drawExpeditions(c){
  for(let k of wars){
   let r=mission(k)
   if(!r)continue
-  let from=P[W[r.from].home],to=P[r.target],dx=to.x-from.x
+  let from=P[r.base||W[r.from].home],to=P[r.target],dx=to.x-from.x
   let f=clamp((s.m-r.start)/(r.arrive-r.start),0,1)
   if(Math.abs(dx)>180)dx-=Math.sign(dx)*360
   let x=X(from.x+dx*f),y=Y(from.y+(to.y-from.y)*f)
@@ -14328,6 +14422,8 @@ function content(){
  if(page=='Leader')return leaderCard(s.k)+cap('Personal skills')+row('Unspent skill points',l.xp+' '+term('XP'))+stats.map((t,i)=>'<div class="between">'+term(t)+'<div class="row"><b>'+l.a[i]+'</b>'+btn('train:'+i,'','Plus','tiny',l.xp>0&&l.a[i]<30?'':'disabled')+'</div></div>').join('')+note('Hover or tap an underlined skill for its effects. Spend XP with +.')+line+cap('Leadership · '+gov[s.gov][2])+note(heirText())+(gov[s.gov][2]==='Heir'?action('educate','Educate your son','GraduationCap',[65,0,0,0,20],esc(s.son.name)+' · Age '+s.son.age+' · +2 all skills',s.heirTrain?'Education complete':''):'')+action('succession','Preview leadership change','History',[],'What survives a change of leader?')+action('retire','Leave office','UserRound',[],'Pass power to the next leader')
  if(page=='Diplomacy')return (mode==='Alliances'?'':allianceButton())+reputationUI()+claimsUI()+diploList()
  if(page==='Country')return profileUI(foreign)
+ if(page==='Foreign'&&s.freeRegions[sel])return regionDiplomacy(sel)+terrainPanel(sel)
+ if(page==='Foreign'&&s.uprisings[sel])return intelUI(sel)+terrainPanel(sel)
  if(page=='Foreign')return terrainPanel(sel)+handoverNote(sel)+btn('profile:'+foreign,'National overview','Globe','profileLink')+foreignUI()
  if(page=='Ambition')return ambitionUI(g)
  if(page=='History')return worldNewsUI()+cap('Previous leaders')+(s.past.map(a=>'<div>'+esc(a.name)+' · '+(s.epoch+Math.floor(a.start/12))+'–'+(s.epoch+Math.floor(a.end/12))+note(a.reason)+'</div>').join('')||note('Your first term is underway.'))+cap('National chronicle')+s.logs.map(a=>'<div><small class="gold">'+a[0]+'</small><div>'+messageHTML(a[1])+'</div></div>').join('')
@@ -14382,7 +14478,7 @@ function diploList(){
 }
 function suggestAlly(){return aiList().filter(k=>W[k].ind&&!s.ai[k].ally&&!s.ai[k].war&&!militaryLock(k)).sort((a,b)=>Number(reach().includes(W[a].region))-Number(reach().includes(W[b].region))||s.ai[b].v-s.ai[a].v)[0]||me()[10]}
 function treaties(k){
- if(autonomousRegion(k))return []
+ if(autonomousRegion(k)||blockedBase(sel))return []
  let a=s.ai[k],region=P[sel]?.n,d=defense(k),need=70,block=militaryLock(k),influence=lobby(k),threshold=has(2,2)?75:90,powerNeed=Math.ceil(d*1.35),isGoal=claims[s.k].includes(sel)
  if(a.war){let v=combat(sel),terms=peaceTerms(k)
  return [['attack','Auto-resolve · '+region,'Swords',[50,0,0,v.cost],s.raised?v.chance+'% victory chance · '+v.total+' months':'Raise an army first',s.op?'Operation underway':!s.raised?'Choose a starting point':!groundForce(v.force)?'Select a garrison with ground units':''],['peace','Negotiate peace','Handshake',[95,0,0,0,0,18],'Keep borders · '+terms.odds+'% acceptance · Pay only on success',terms.lock]]}
@@ -14814,7 +14910,7 @@ function pressureQuote(t){
  const strengthOdds=clamp(round(base+42*Math.log2(Math.max(1,ours)/theirs)),2,95)
  const odds=Math.min(100,strengthOdds+bonus)
  const wait=(s.pressureUntil?.[t]||0)-s.m
- const lock=owned(t)?integrated(t)?'Integrated':s.rebels[t]?'Revolt':'Occupied':holder(t)!==target?'Held by '+W[holder(t)].name:
+ const lock=owned(t)?integrated(t)?'Integrated':s.rebels[t]?'Revolt':'Occupied':s.uprisings[t]?'Rebel control':holder(t)!==target?'Held by '+W[holder(t)].name:
   !alive(target)||turmoil(target)?'No government to negotiate with':a.war?'At war with '+W[target].name:wait>0?'Retry in '+wait+' mo':''
  return {cost:[cash,0,industry,0,0,pp],ours,theirs,odds,lock,base,bonus,strengthOdds,target,label}
 }
@@ -14871,7 +14967,7 @@ function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],briefings[pick]?'<span tabindex="0" data-rating="'+pick+'">Campaign · '+difficulty(pick)+'</span>':stars33(pick))+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
  const spare=featured.length%2?btn('browse','All nations · '+keys.length,'Globe','browseAll'):''
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.39')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.40')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
@@ -14957,7 +15053,7 @@ function showFronts(){
  const crises=keys.filter(k=>k!==s.k&&turmoil(k)&&foreignLand(k).length).map(k=>{
   const land=foreignLand(k),t=land.find(u=>neighbors[u].some(integrated))||land[0]
   return action('battleSite:'+t,W[k].name+' · Anarchy','Flag',[],s.ai[k].stateless?'No central government':(s.ai[k].anarchy-s.m)+' mo until recovery')
- }).join('')+Object.entries(s.uprisings).map(([t,r])=>action('battleSite:'+t,'Mutiny · '+P[t].n,'TriangleAlert',[],W[r.k].name+' · Strength '+r.strength)).join('')
+ }).join('')+Object.entries(s.uprisings).map(([t,r])=>action('battleSite:'+t,'Mutiny · '+P[t].n,'TriangleAlert',[],W[r.k].name+' · Strength '+r.strength+' · '+(r.wins||0)+'/3 victories')).join('')+Object.keys(s.freeRegions).map(t=>action('battleSite:'+t,'Independent · '+P[t].n,'Flag',[],'Relations '+s.ai[holder(t)].rel+'/100 · Annex at 90')).join('')
  showDialog('fronts','War overview',cap('Your fronts')+(list||note('Your nation is at peace.'))+(crises?cap('Foreign crises')+crises:'')+cap('Regional wars')+(regions||note('No active regional wars.'))+cap('Recent battles')+(recent||note('No battles recorded.')),'Military · '+date())
 }
 function focusBattle(t){
@@ -15070,7 +15166,7 @@ function unrestUI(t){
 }
 function rebelUI(t){
  const r=s.rebels[t],q=suppression(t)
- return '<div class="mini critical">'+cap('Civil war')+row('Rebel strength',r.strength)+row('Local unrest','100%')+note('Output and construction suspended. In '+(r.next-s.m)+' mo: −2 stability, +15 unrest in neighboring regions.')+'</div>'+
+ return '<div class="mini critical">'+cap('Civil war')+row('Rebel strength',r.strength)+revoltProgress(r)+row('Local unrest','100%')+note('Output and construction suspended. In '+(r.next-s.m)+' mo: −2 stability, +15 unrest in neighboring regions.')+'</div>'+
   action('settle:'+t,'Negotiate settlement','Handshake',settleCost,'Restore control · 25% unrest · +3 stability',s.op?.t===t?'Army already committed':'')+
   (s.op?orderStatus():!q?btn('rally','Raise a loyal army','Flag'):action('suppress:'+t,'Retake region','Swords',q.cost,suppressionOdds(t)+'% success · '+q.total+' mo · Victory: 42% unrest, +3 stability',!groundForce(fieldForce())?'Recruit ground units':''))+
   note('A failed assault costs 2 stability and one ground unit. Rebels lose 20% strength.')+btn('provinces','All regions','MapPin')
@@ -15283,7 +15379,6 @@ function openSettings(from=dialog){
   btn('account','Account','UserRound','option')+
  cap('Map quality')+'<div class="routes quality">'+qualityNames.map((name,i)=>btn('quality:'+i,name,'',prefs.quality===i?'picked':'','aria-pressed="'+(prefs.quality===i)+'"')).join('')+'</div>'+note(['1× · Flat colors and borders for faster navigation.','Up to 1.5× · Terrain relief and grid. Recommended.','Up to 2× · Fine coastlines, relief and paper grain.'][prefs.quality])+line+
   '<div class="soundSettings stack">'+levelRow('master','Master volume')+optionRow('effects','Sound effects',prefs.effects?'Volume2':'VolumeX')+levelRow('effectLevel','Effects volume')+
-  '<details><summary>Preview interface sounds</summary><div class="effectSamples">'+Object.entries(effectNames).map(([id,name])=>btn('testEffect:'+id,name,'Play')).join('')+'</div></details>'+line+
   optionRow('music','Music',prefs.music?'Volume2':'VolumeX')+levelRow('menu','Main menu music')+levelRow('campaign','Campaign music')+levelRow('ceremony','Victory music')+
  (!s?note('Opening theme · The Eleventh Hour'):'')+
  (!s?btn('sample',sample?'Stop campaign preview':'Preview campaign music',sample?'Pause':'Play','sampleScore'):note('Campaign score · Atlas of Nations'))+
@@ -15306,7 +15401,6 @@ function unmuteSong(){
  storePrefs()
 }
 function musicAction(a,b){
- if(a==='testEffect'){uiFeedback(b,true);return true}
  if(a=='settings'){openSettings();return true}
  if(a=='pref'){
   setOption(b,!prefs[b])
@@ -15356,7 +15450,6 @@ document.addEventListener('input',e=>{
 })
 
 // One audio graph per window. The music transports remain independent.
-const effectNames={click:'Click',select:'Selection',confirm:'Confirm',back:'Back',shortage:'Insufficient resources',war:'Declare war',build:'Construction',research:'Research',ready:'Army ready'}
 // Start time, starting and final pitch, length, peak gain, waveform.
 const effectNotes={
  click:[[0,1720,1050,.042,.17,'triangle'],[0,3150,2980,.028,.045],[.004,860,640,.048,.09]],
@@ -15406,7 +15499,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button,summary,#startScreen')
  if(!b||b.disabled||s?.battle)return
  const id=b.dataset.act||''
- if(id.startsWith('testEffect:')||id==='pref:effects'||id.startsWith('pick:')||id==='confirmWar'||id.startsWith('profile:'))return
+ if(id==='pref:effects'||id.startsWith('pick:')||id==='confirmWar'||id.startsWith('profile:'))return
  const action=id.split(':')[0]
  uiFeedback(['back','close','cancel','dismiss','menu'].includes(action)?'back':
   ['page','mode','tab','quality','foreign','select'].includes(action)?'select':
@@ -16309,6 +16402,7 @@ function advance(){
  if(notes.length||decision||s.loss||warning)pause()
  if(notes.length&&(s.battle||decision||(warning||s.st<25&&!s.stabilityWarned)&&old===s.leader))s.deferredReport=notes.filter(n=>!n.startsWith('Field command · '))
  if(order&&!s.op&&s.raised&&order.kind!='attack'&&page=='Foreign')previewMap()
+ if(page==='Region'&&s.freeRegions[sel])page='Foreign'
  if(page==='Foreign'&&!owned(sel)&&holder(sel)!==foreign){foreign=holder(sel);tab='talk'}
  if(page==='Country'&&!alive(foreign))switchPage('Overview')
  if(s.st>=25)delete s.stabilityWarned
