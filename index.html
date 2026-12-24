@@ -11155,7 +11155,10 @@ function battlefield(t){
 }
 const liveUnits=b=>b.units.filter(u=>u.hp>0),atCell=(b,p)=>b.units.find(u=>u.hp>0&&u.p===p)
 const headcount=u=>Math.ceil(u.hp/u.life),canHold=u=>!isAir(u.i)&&u.i!==3
-const stackPower=u=>round(headcount(u)*unitPower(u.i,u.tech??0)*u.damage/(fieldStats[u.i][1]*(1+(u.tech??0)*.095)))
+const individualPower=u=>unitPower(u.i,u.tech??0)*u.damage/(fieldStats[u.i][1]*(1+(u.tech??0)*.095))
+const stackPower=u=>round(headcount(u)*individualPower(u))
+// Headcount already scales damage. Only compare the quality of one unit here.
+const powerBonus=(u,v)=>clamp(round(32*(individualPower(u)/Math.max(1,individualPower(v))-1)),0,75)
 const hillCover=(b,u)=>canHold(u)&&b.tiles[u.p]==='hill'
 const attackRange=(b,u)=>u.range+Number(hillCover(b,u)&&[2,6,9].includes(u.i))
 function hitValue(b,u,v){
@@ -11163,7 +11166,7 @@ function hitValue(b,u,v){
  const flank=liveUnits(b).some(w=>w!==u&&w.side===u.side&&canHold(w)&&gridDist(w.p,v.p)===1)?1.25:1
  const shell=([2,6].includes(u.i)&&gridDist(u.p,v.p)===1)?.65:1
  const entrenched=v.guard?.7:1
- return Math.max(1,round(u.damage*Math.pow(headcount(u),.74)*matchup(u.i,v.i)*cover*high*flank*shell*entrenched))
+ return Math.max(1,round(u.damage*Math.pow(headcount(u),.74)*matchup(u.i,v.i)*(1+powerBonus(u,v)/100)*cover*high*flank*shell*entrenched))
 }
 function movesFor(b,u){
  const reach=new Map([[u.p,0]]),queue=[u.p]
@@ -11205,7 +11208,8 @@ function strike(b,u,v){
  const before=headcount(v),damage=Math.min(v.hp,hitValue(b,u,v));v.hp-=damage;u.done=true
  const kills=before-headcount(v)
  b.score+=kills*(u.side?-5:5)
- noteTurn(b,(u.side?'Enemy ':'Your ')+shortUnit[u.i]+' → '+shortUnit[v.i]+' −'+damage+' HP'+(kills?' · '+kills+' destroyed':''))
+ const bonus=powerBonus(u,v)
+ noteTurn(b,(u.side?'Enemy ':'Your ')+shortUnit[u.i]+' → '+shortUnit[v.i]+' −'+damage+' HP'+(bonus?' · Power +'+bonus+'%':'')+(kills?' · '+kills+' destroyed':''))
 }
 function battleWinner(b){
  const alive=liveUnits(b)
@@ -11214,9 +11218,17 @@ function battleWinner(b){
  return null
 }
 function scoreFlags(b){
- b.flags=points.map((p,j)=>{const u=atCell(b,p);return u&&canHold(u)?u.side:b.flags[j]})
+ b.vacant??=points.map(()=>0)
+ const expired=[]
+ b.flags=points.map((p,j)=>{
+  const u=atCell(b,p)
+  if(u&&canHold(u)){b.vacant[j]=0;return u.side}
+  if(b.flags[j]===-1)return -1
+  if(++b.vacant[j]<2)return b.flags[j]
+  b.vacant[j]=0;expired.push('ABC'[j]);return -1
+ })
  const delta=b.flags.reduce((v,f)=>v+(f===0?5:f===1?-5:0),0)
- b.score+=delta;noteTurn(b,'Round '+b.round+' · Objectives '+(delta>0?'+':'')+delta)
+ b.score+=delta;noteTurn(b,'Round '+b.round+' · Objectives '+(delta>0?'+':'')+delta+(expired.length?' · Neutral: '+expired.join(', '):''))
 }
 // Reverse movement costs guide ground forces towards the nearest usable crossing.
 function routeCosts(b,u,goals){
@@ -11235,7 +11247,7 @@ function aiRound(b){
  for(const u of actors){
   u.guard=false
   const source=u.p,targets=liveUnits(b).filter(v=>!v.side),danger=targets.filter(v=>matchup(v.i,u.i)>1.3)
-  const destinations=points.filter((p,j)=>b.flags[j]!==1||atCell(b,p)?.side===0)
+   const destinations=points.filter((p,j)=>b.flags[j]!==1||b.vacant?.[j]||atCell(b,p)?.side===0)
   const route=routeCosts(b,u,canHold(u)&&destinations.length?destinations:targets.map(v=>v.p))
   let best={value:-Infinity,p:source}
   for(const p of [source,...movesFor(b,u)]){
@@ -11285,6 +11297,15 @@ function splitCells(b,u){
 }
 function tacticalAction(a,x){
  const b=s.battle,u=b.units[b.selected]
+ if(a==='resetTurn'){
+  if(!b.turnStart)return
+  Object.assign(b,b.turnStart);delete b.turnStart;delete b.split;delete b.confirm
+  battleView();return
+ }
+ // Store only mutable turn state, including both armies. No nested snapshots.
+ if(!b.turnStart&&['tile','splitStack','guardUnit'].includes(a)){
+  b.turnStart={units:b.units.map(v=>({...v})),history:b.history.slice(),score:b.score,selected:b.selected}
+ }
  if(a==='splitStack'&&splitCells(b,u).length){
   b.split=Math.floor(headcount(u)/2)
  }else if(a==='splitCancel')delete b.split
@@ -11303,7 +11324,8 @@ function tacticalAction(a,x){
   else if(u&&!u.done&&!u.moved&&!v&&movesFor(b,u).includes(p)){u.p=p;u.moved=true}
   else if(v)noteTurn(b,'Enemy '+shortUnit[v.i]+' · '+v.hp+' HP · Power '+stackPower(v)+' · Range '+attackRange(b,v)+' · Move '+v.move)
  }else if(a==='guardUnit'&&u&&!u.done){u.guard=true;u.done=true}
- else if(a==='endTurn'){
+  else if(a==='endTurn'){
+   delete b.turnStart
   for(const v of liveUnits(b))if(!v.side&&!v.done)v.guard=true
   aiRound(b)
  }else if(a==='battleHelp'){b.help=!b.help}
@@ -11315,26 +11337,28 @@ function tacticalAction(a,x){
  if(u?.done&&b.selected===u.id)b.selected=liveUnits(b).find(v=>!v.side&&!v.done)?.id??u.id
  battleView()
 }
-function tacticsRules(){return '<div class="battleRules">'+cap('Orders')+note('Select a blue unit, move once to a lit tile, then fire at a red outline. Attacking ends its turn. Unused attacks become guards (−30% incoming damage). Campaign time is paused until the battle ends.')+cap('Victory')+note('Ground troops hold flags until recaptured. Each flag scores 5 after both turns; a kill scores 5 immediately. Reach 90, eliminate all enemy ground forces or lead after 16 rounds. Ties favor defenders.')+cap('Terrain & counters')+note('Hills: −30% damage taken, +12% damage dealt, +1 range for guns, rockets and air defense. Hills cost 2 movement except for infantry. Water blocks land units. Fords cost 2. Aircraft cross freely. Fleet counters represent naval fire support and can cross water.')+note('Air defense beats all aircraft. Fighters hunt bombers. Bombers and attack jets break armor. Armor beats infantry. Guns and rockets suppress air defense but lose 35% damage at point-blank range. A second friendly ground unit adjacent to the target gives +25% damage.')+'</div>'}
+function tacticsRules(){return '<div class="battleRules">'+cap('Orders')+note('Select a blue unit, move once to a lit tile, then fire at a red outline. Attacking ends its turn. Reset turn undoes all your orders until you end the turn or the battle ends. Unused attacks become guards (−30% incoming damage). Campaign time is paused until the battle ends.')+cap('Victory')+note('Ground troops capture flags. An empty flag scores once, then returns to neutral before scoring on the second empty round. A ! marks the last chance to return. Each flag scores 5 after both turns; a kill scores 5 immediately. Reach 90, eliminate all enemy ground forces or lead after 16 rounds. Ties favor defenders.')+cap('Terrain & counters')+note('Hills: −30% damage taken, +12% damage dealt, +1 range for guns, rockets and air defense. Hills cost 2 movement except for infantry. Water blocks land units. Fords cost 2. Aircraft cross freely. Fleet counters represent naval fire support and can cross water.')+note('Air defense beats all aircraft. Fighters hunt bombers. Bombers and attack jets break armor. Armor beats infantry. Superior power per unit adds 32% damage per multiple above parity, up to +75%. Both sides get this bonus. Guns and rockets suppress air defense but lose 35% damage at point-blank range. A second friendly ground unit adjacent to the target gives +25% damage.')+'</div>'}
 function fieldGuide(){showDialog('fieldGuide','Field tactics',tacticsRules()+note('Recruit directly in a city or raise national reserves. Select a garrison to split, relocate or activate it. In a war, choose Manual battle · Select troops. To defend manually, switch the response in an attack warning and station ground troops before contact.'),'Military handbook')}
 function battleView(){
  hideUnit()
  if(!s.fieldBriefed)return battleBrief()
  const b=s.battle,u=b.units[b.selected],loc=landscape(b.t),moves=b.split?splitCells(b,u):u&&!u.done&&!u.moved?movesFor(b,u):[]
  const grid=b.tiles.map((tile,p)=>{
-  const v=atCell(b,p),flag=points.indexOf(p),target=!b.split&&u&&!u.done&&v?.side===1&&gridDist(u.p,p)<=attackRange(b,u),damage=target?hitValue(b,u,v):0
+  const v=atCell(b,p),flag=points.indexOf(p),target=!b.split&&u&&!u.done&&v?.side===1&&gridDist(u.p,p)<=attackRange(b,u),damage=target?Math.min(v.hp,hitValue(b,u,v)):0
+  const fading=flag>=0&&b.vacant?.[flag]&&!(v&&canHold(v))
   const classes=['tile',tile,b.training&&p===(u?.moved?39:38)&&b.round===1?'lessonTarget':'',v?'team'+v.side:'',moves.includes(p)?'reachable':'',target?'targetable':'',u&&u===v?'chosen':'',v?.done&&!v.side?'spent':''].join(' ')
-  const tip=tile+(v?' · '+shortUnit[v.i]+' × '+headcount(v)+' · '+v.hp+' HP · Power '+stackPower(v)+' · Range '+attackRange(b,v):'')+(target?' · Hit '+damage:'')
+  const tip=tile+(fading?' · Neutral at round end unless occupied':'')+(v?' · '+shortUnit[v.i]+' × '+headcount(v)+' · '+v.hp+' HP · Power '+stackPower(v)+' · Range '+attackRange(b,v):'')+(target?' · Hit '+damage+' · Power bonus +'+powerBonus(u,v)+'%':'')
   const counter=v?'<span class="counter">'+I(unit[v.i][1],22)+'<b>'+headcount(v)+'</b><i style="width:'+100*v.hp/(v.life*v.n)+'%"></i></span>':tile==='hill'?I('Mountain',22):tile==='water'||tile==='ford'?I('Waves',19):''
-  return btn('tile:'+p,(flag>=0?'<span class="objectiveFlag side'+b.flags[flag]+'">'+String.fromCharCode(65+flag)+'</span>':'')+counter+(target?'<em>−'+damage+'</em>':''),'',classes,(v?unitAttrs(v.i,v.side?b.k:s.k,v):'title="'+tip+'"')+' aria-label="'+tip+'"')
+  return btn('tile:'+p,(flag>=0?'<span class="objectiveFlag side'+b.flags[flag]+'">'+String.fromCharCode(65+flag)+(fading?'!':'')+'</span>':'')+counter+(target?'<em>−'+damage+'</em>':''),'',classes,(v?unitAttrs(v.i,v.side?b.k:s.k,v):'title="'+tip+'"')+' aria-label="'+tip+'"')
  }).join('')
  const info=u?'<div class="unitRead" '+unitAttrs(u.i,s.k,u)+'>'+I(unit[u.i][1],21)+'<b>'+shortUnit[u.i]+' × '+headcount(u)+' · Power '+stackPower(u)+'</b><span>'+equipment(u.i)+'</span><span>'+u.hp+' HP · '+u.damage+' ATK · Range '+attackRange(b,u)+' · Move '+u.move+'</span></div>':''
  const status=liveUnits(b).filter(v=>!v.side&&!v.done).length
  const top='<div class="battleHead"><div>'+ey((b.training?'Training':b.defending?'Defense':'Offensive')+' · Round '+b.round+' / 16')+'<h2>'+P[b.t].n+'</h2></div><div>'+note(b.training?'Practice · No campaign losses':'Seed '+b.seed+' · Water '+loc.water+' · Hills '+loc.hills)+'</div>'+btn('battleHelp',b.help?'Back to field':'Rules','BookOpen')+'</div>'
  const bars='<div class="between"><b>'+W[s.k].name+' · '+b.score+'</b><span>Control</span><b>'+W[b.k].name+' · '+(100-b.score)+'</b></div><div class="balance"><i style="width:'+b.score+'%"></i></div>'
- const commands=b.split?'<div class="between">'+btn('splitCount:-1','−')+'Detach '+b.split+' / '+headcount(u)+btn('splitCount:1','+')+btn('splitCancel','Cancel')+'</div>':(splitCells(b,u).length&&!b.confirm?btn('splitStack','Split unit','Users'):'')+'<div class="battleButtons">'+btn('retreat',b.confirm?'Cancel':'Retreat')+(b.confirm?btn('confirmRetreat','Concede battle','','danger'):btn('guardUnit','Guard','Shield','',!u||u.done?'disabled':'')+btn('endTurn','End turn · '+status+' ready','ArrowRight','primary'))+'</div>'
+ const reset=btn('resetTurn','Reset turn','RotateCcw','',b.turnStart?'':'disabled')
+ const commands=b.split?reset+'<div class="between">'+btn('splitCount:-1','−')+'Detach '+b.split+' / '+headcount(u)+btn('splitCount:1','+')+btn('splitCancel','Cancel')+'</div>':(splitCells(b,u).length&&!b.confirm?btn('splitStack','Split unit','Users'):'')+'<div class="battleButtons">'+reset+btn('retreat',b.confirm?'Cancel':'Retreat')+(b.confirm?btn('confirmRetreat','Concede battle','','danger'):btn('guardUnit','Guard','Shield','',!u||u.done?'disabled':'')+btn('endTurn','End turn · '+status+' ready','ArrowRight','primary'))+'</div>'
  pause();dialog='battle';$('#app').inert=true;$('#notice').style.display='none'
- modal.innerHTML='<div role="dialog" aria-modal="true" class="panel fieldPanel">'+top+(b.training?'<div class="trainingCue">'+(b.round>1?'Move into range and attack the last red unit.':u?.moved?'Fire: select the red infantry to the right of B.':'Move: select the gold tile B in the center. Your blue armor is already selected.')+'</div>':'')+(b.help?tacticsRules():'<div class="battleLayout"><div><div class="battleGrid">'+grid+'</div>'+bars+'</div><div class="fieldInfo">'+info+note(b.split?'Select an adjacent dot. Both groups can fire but cannot move again this turn.':u?.done?'No more orders. End your turn.':u?.moved?'Fire at a red outline or guard.':'Select blue · Move on dots · Fire at red outlines.')+commands+'<div class="turnNotes">'+b.history.slice(0,3).map(x=>'<div>'+esc(x)+'</div>').join('')+'</div>'+note('Flags A / B / C · +5 each round. Kills +5. Cross the enemy red line to win.')+'</div></div>')+'</div>'
+ modal.innerHTML='<div role="dialog" aria-modal="true" class="panel fieldPanel">'+top+(b.training?'<div class="trainingCue">'+(b.round>1?'Move into range and attack the last red unit.':u?.moved?'Fire: select the red infantry to the right of B.':'Move: select the gold tile B in the center. Your blue armor is already selected.')+'</div>':'')+(b.help?tacticsRules():'<div class="battleLayout"><div><div class="battleGrid">'+grid+'</div>'+bars+'</div><div class="fieldInfo">'+info+note(b.split?'Select an adjacent dot. Both groups can fire but cannot move again this turn.':u?.done?'No more orders. End your turn.':u?.moved?'Fire at a red outline or guard.':'Select blue · Move on dots · Fire at red outlines.')+commands+'<div class="turnNotes">'+b.history.slice(0,3).map(x=>'<div>'+esc(x)+'</div>').join('')+'</div>'+note('Flags +5 per round · Kills +5. A flag marked ! goes neutral this round unless ground troops return.')+'</div></div>')+'</div>'
 }
 
 // Regional flashpoints for the sandbox. A frontier must still exist when fighting starts.
@@ -14803,7 +14827,7 @@ function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],briefings[pick]?'<span tabindex="0" data-rating="'+pick+'">Campaign · '+difficulty(pick)+'</span>':stars33(pick))+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
  const spare=featured.length%2?btn('browse','All nations · '+keys.length,'Globe','browseAll'):''
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.35')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.36')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
@@ -15648,7 +15672,7 @@ document.addEventListener('pointerdown',e=>explain(e.target.closest('[data-term]
 document.addEventListener('scroll',()=>explain(null),true)
 window.addEventListener('blur',()=>explain(null))
 function battleBrief(){
- showDialog('battleBrief','Your first field command',cap('Break the enemy line')+note('Start at 50 control. Reach 90 or destroy all enemy ground units. At 10 control you lose. After 16 rounds the higher score wins; ties favor defenders.')+cap('Move → fire → end turn')+note('Select a blue group, move once to a dotted square, then hit a red outline. The number on the target previews damage. Guard instead to take 30% less damage.')+cap('Damage and casualties')+note('Attack strength scales with surviving troops, equipment, terrain and unit matchup. A group of 3 soldiers with 44 HP each starts at 132 HP. At 88 HP only 2 remain. Zero removes the group. Each kill shifts control by 5.')+note('Occupy A, B and C with ground troops. Each held flag shifts control by 5 after both sides act. Select Rules for counters and terrain.')+big('acceptBrief','Take command'),'Field manual · Battle',false,true)
+ showDialog('battleBrief','Your first field command',cap('Break the enemy line')+note('Start at 50 control. Reach 90 or destroy all enemy ground units. At 10 control you lose. After 16 rounds the higher score wins; ties favor defenders.')+cap('Move → fire → end turn')+note('Select a blue group, move once to a dotted square, then hit a red outline. The number on the target previews damage. Guard instead to take 30% less damage. Reset turn restores your starting positions, attacks and splits before you end the turn.')+cap('Damage and casualties')+note('Attack strength scales with surviving troops, equipment, terrain and unit matchup. Stronger units deal up to 75% extra damage against weaker units. A group of 3 soldiers with 44 HP each starts at 132 HP. At 88 HP only 2 remain. Zero removes the group. Each kill shifts control by 5.')+note('Occupy A, B and C with ground troops. Each held flag shifts control by 5 after both sides act. After two rounds without ground troops a flag becomes neutral.')+big('acceptBrief','Take command'),'Field manual · Battle',false,true)
 }
 function practiceBattle(){
  const t=W[s.k].home,k=s.k==='MNG'?'CHN':'MNG'
