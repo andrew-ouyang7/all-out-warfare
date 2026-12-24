@@ -13456,6 +13456,7 @@ function armyClick(x,y){
   mapDestination(t);return true
  }
  if(b){
+  uiFeedback('select')
   if(b.foreign){clearDetachment();select(b.t);return true}
   if(s.op&&!b.moving){pause();showDialog('post',P[b.t].n,forceStrip(stationed(b.t))+note('Finish the current order before moving another detachment.')+orderStatus(),'Garrison');return true}
   selectArmy(b.t,b.show?.[Math.floor((x-b.x+b.width/2)/19)]);return true
@@ -14306,7 +14307,7 @@ canvas.onpointerup=e=>{
   clearMapTip();sel=null;foreign='';tab='';switchPage('Overview');render();return
  }
  if(s&&armyClick(...pt))return
- if(s&&t&&(!name||city||mode==='Unrest')&&!battle)uiFeedback('select')
+ if(t||name)uiFeedback('select')
  if(s&&battle)act(battle.k?'inspectRaid':'battleSite',battle.k||t)
  else if(s&&city&&city[0]===t&&owned(t)&&towns(t)[city[5]]){s.cities[t].chosen=city[5];select(t)}
  else if(s&&t&&blockedBase(t))select(t)
@@ -15020,7 +15021,7 @@ function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],briefings[pick]?'<span tabindex="0" data-rating="'+pick+'">Campaign · '+difficulty(pick)+'</span>':stars33(pick))+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
  const spare=featured.length%2?btn('browse','All nations · '+keys.length,'Globe','browseAll'):''
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.42')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.43')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
@@ -15263,7 +15264,6 @@ function politicsHelp(){
 const profileLand=k=>k===s.k?s.owned:foreignLand(k)
 function openProfile(k){
  if(!s||!alive(k))return
- uiFeedback('select')
  foreign=k;sel=null;hover=null;tab='talk';switchPage('Country');render()
 }
 const atlasNotes={
@@ -15506,7 +15506,7 @@ document.addEventListener('input',e=>{
 // Start time, starting and final pitch, length, peak gain, waveform.
 const effectNotes={
  click:[[0,2050,1180,.019,.39,'triangle'],[.002,900,580,.023,.24],[.043,2850,1820,.014,.23,'triangle']],
- select:[[0,620,580,.075,.16,'triangle'],[.045,925,925,.12,.115]],
+ select:[], // Map paper uses a short noise buffer instead of pitched oscillators.
  confirm:[[0,520,520,.10,.15],[.055,780,780,.15,.14,'triangle']],
  back:[[0,760,410,.075,.15,'triangle']],
  shortage:[[0,485,320,.14,.76,'triangle'],[0,970,640,.12,.18],[.156,388,246,.19,.81,'triangle'],[.156,776,492,.16,.18]],
@@ -15518,6 +15518,35 @@ const effectNotes={
 let effectsContext,effectsBus,nextCue=0
 // Short mechanical transients for a switch and the attack of a drum strike.
 const transientBuffers=new WeakMap()
+let paperIndex=0
+function paperTouch(ac,start){
+ if(!transientBuffers.has(ac))transientBuffers.set(ac,{})
+ const cache=transientBuffers.get(ac),variant=paperIndex++%4,key='paper'+variant
+ if(!cache[key]){
+  const rate=ac.sampleRate,n=Math.ceil(rate*.145),buffer=ac.createBuffer(1,n,rate),out=buffer.getChannelData(0)
+  // A muted fingertip impact, a sliding edge and irregular fiber crackles.
+  // Keep acoustic variation independent of campaign randomness.
+  const random=dice(7243+variant*973),offset=.024+.014*random()
+  const coeff=hz=>1-Math.exp(-2*Math.PI*hz/rate)
+  const hi=coeff(6400),mid=coeff(1350),lo=coeff(420),bass=coeff(90)
+  let bright=0,soft=0,body=0,low=0,grain=0,peak=0
+  for(let i=0;i<n;i++){
+   const t=i/rate,x=random()*2-1
+   bright+=hi*(x-bright);soft+=mid*(x-soft);body+=lo*(x-body);low+=bass*(x-low)
+   grain*=Math.exp(-680/rate)
+   if(random()<180/rate)grain=.25+random()*.85
+   const tap=Math.min(1,t/.0015)*Math.exp(-t*98)
+   const rub=Math.exp(-(((t-offset)/.024)**2))+.45*Math.exp(-(((t-offset-.045)/.022)**2))
+   const edge=Math.min(1,t/.003,(n-i)/(.012*rate))
+   out[i]=4*(body-low)*tap+(bright-soft)*edge*(.65*tap+rub*(.27+grain))
+   peak=Math.max(peak,Math.abs(out[i]))
+  }
+  for(let i=0;i<n;i++)out[i]*=.87/peak
+  cache[key]=buffer
+ }
+ const src=ac.createBufferSource();src.buffer=cache[key];src.connect(effectsBus)
+ src.onended=()=>src.disconnect();src.start(start)
+}
 function effectTransient(ac,t,drum,level){
  if(!transientBuffers.has(ac))transientBuffers.set(ac,{})
  const cache=transientBuffers.get(ac),key=drum?'drum':'switch'
@@ -15563,6 +15592,7 @@ function uiFeedback(kind,preview=false){
   lastEffect.set(kind,now)
   const start=completion?Math.max(now,nextCue):now
   if(completion)nextCue=start+.24
+  if(kind==='select')return paperTouch(ac,start)
   if(kind==='click'){effectTransient(ac,start,false,.68);effectTransient(ac,start+.043,false,.4)}
   if(kind==='war'){effectTransient(ac,start,true,.25);effectTransient(ac,start+.235,true,.3)}
   const strong=kind==='war'||kind==='shortage',scale=strong||kind==='click'?1:3.2
@@ -15581,10 +15611,9 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button,summary,#startScreen')
  if(!b||b.disabled||s?.battle)return
  const id=b.dataset.act||''
- if(id==='pref:effects'||id.startsWith('pick:')||id==='confirmWar'||id.startsWith('profile:'))return
+ if(id==='pref:effects'||id==='confirmWar')return
  const action=id.split(':')[0]
  uiFeedback(['back','close','cancel','dismiss','menu'].includes(action)?'back':
-  ['page','mode','tab','quality','foreign','select'].includes(action)?'select':
   ['begin','load','restore','train','unit','build','buyHere','save','sendForce'].includes(action)||action.startsWith('confirm')?'confirm':'click')
 },true)
 document.addEventListener('pointerdown',e=>{
@@ -15593,7 +15622,7 @@ document.addEventListener('pointerdown',e=>{
  notice(b.dataset.shortage?'Insufficient resources: '+b.dataset.shortage+'.':'Insufficient resources. Check the highlighted costs.')
 },true)
 document.addEventListener('change',e=>{
- if(e.target.matches('select,input[type=checkbox]'))uiFeedback('select')
+ if(e.target.matches('select,input[type=checkbox]'))uiFeedback('click')
  if(['master','effectLevel'].includes(e.target.dataset.level))uiFeedback('click',true)
 })
 
@@ -16563,7 +16592,6 @@ function act(a,b,c){
  if(!s){
  if(a==='browse'){browseNations();return}
  if(a=='pick'&&nations[b]){
-  uiFeedback('select')
   closeDialog();pick=b;render();side.scrollTop=0
   const card=$('.nation.active'),footer=$('.setup>div:last-child')
   if(card)side.scrollTop=Math.max(0,card.getBoundingClientRect().bottom-footer.getBoundingClientRect().top+6)
