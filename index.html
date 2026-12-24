@@ -228,19 +228,31 @@ body:not(.play) .mapTools{bottom:calc(var(--banner-height,168px) + 45px)}
  .setup .featuredList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;gap:5px;padding:0}
  .setup .featuredList .nation{padding:6px;gap:8px;display:grid;grid-template-columns:auto minmax(0,1fr);row-gap:1px}
  .setup .featuredList .nation b{font-size:14px}.setup .featuredList .nation .flag{grid-row:span 2;width:36px}
- .featuredList .rating{text-align:left}.setup .featuredList .nation:last-child{grid-column:1/-1;grid-template-columns:auto 1fr auto}
- .setup .featuredList .nation:last-child .flag{grid-row:auto}
+ .featuredList .rating{text-align:left}
  .setup:has(.featuredList){gap:12px;padding-top:16px}
  .setup:has(.featuredList) .perks{gap:4px}
  .setup:has(.featuredList) .opening p{margin-top:3px}
  .setup:has(.featuredList) .opts{padding-top:6px;gap:4px}
 }
 .setup .featuredList .nation small{display:none}
+.featuredList .comingSoon{display:grid;place-items:center;border:1px dashed #a8bac240;border-radius:3px;color:#a0aeb5;font:italic 15px Georgia,serif;letter-spacing:.025em}
+.techRow .node .modelKind{color:#d1b780;font-style:italic;margin-top:auto}
+.banner:has(.colosseum){container-type:inline-size}
+.banner .colosseum{mask-image:linear-gradient(90deg,transparent,#000 30%);pointer-events:none}
+@container (min-width:490px){.banner:has(.colosseum) .copy{width:59%}.banner .colosseum{opacity:1}}
+@container (max-width:489.99px){
+ .banner .colosseum{top:6px;bottom:auto;right:5px;width:min(52cqw,183px);height:min(19cqw,70px);opacity:.95}
+ .banner:has(.colosseum) .copy{width:100%}
+}
+@container (max-width:341px){.banner .colosseum{width:42cqw;height:16cqw;top:8px}}
+@media(max-width:600px){
+ #modal:has(.techTree),#modal:has(.atlasNote + .between){padding:8px}
+ #modal .panel:has(.techTree){gap:10px;padding:13px;width:calc(100vw - 16px)}
+ .panel:has(.techTree) p{font-size:12px;line-height:1.25}
+}
 @media(max-width:760px){
  .setup .featuredList{max-height:none;gap:4px}
  .setup .featuredList .nation{padding:4px 7px}
- .setup .featuredList .nation:last-child{grid-column:1/-1;grid-template-columns:auto 1fr auto}
- .setup .featuredList .nation:last-child .flag{grid-row:auto}
 }
 #modal .panel:has(.lawTree){width:min(860px,100vw - 30px);padding:24px 30px;gap:9px;background:radial-gradient(ellipse at 50% 20%,#283d49,transparent 75%),#101c26;border:1px solid #bd9f67}
 .lawFunds,.lawFunds span,.lawBuy,.lawDetail,.lawTree,.lawPath,.lawSeal{display:flex;align-items:center}
@@ -3843,25 +3855,34 @@ function dualFlag(){
   '<g stroke="#482921" stroke-width="1.4" stroke-linejoin="round"><g transform="translate(59 39)">'+crown+'<path d="M-24 0h48v37a24 24 0 0 1-48 0Z" fill="#f6c75f"/><path d="M-20 4h40v33a20 20 0 0 1-40 0Z" fill="#bc2230"/><path d="M-20 18h40v18h-40Z" fill="#fff"/></g>'+
   '<g transform="translate(157 39)"><path d="M-18-4Q-17-21 0-20Q17-21 18-4Z" fill="#eab94d"/><path d="M-14-6Q-14-17-3-16V-6ZM14-6Q14-17 3-16V-6Z" fill="#b3222e"/><path d="M0-19l-5-11m-3 6 10-4" stroke="#e5b54b" stroke-width="3"/>'+crown+'<path d="M-22 0h44v37Q22 52 0 62Q-22 52-22 37Z" fill="#ba2635"/><path d="M-21 8H0v7h-21ZM-21 22H0v7h-21ZM-21 36H0v7h-20ZM-15 50H0v7h-6ZM9 8h4v7h5v4h-5v6h7v4h-7v14H9V29H2v-4h7v-6H4v-4h5Z" fill="#fff" stroke="none"/><path d="M0 46Q3 37 7 42Q11 31 16 41Q19 37 21 41Q18 53 0 61Z" fill="#29824d"/><path d="M0 0v61"/></g></g></svg></span>'
 }
-// Roman standard: relief-cut primary feathers, hooked beak, talons and a gilt inscription.
+// Each wing is cut from a level bar. Feather tips follow a quarter ellipse.
 function aquila(mini=false){
- const gold=mini?'#ffda7b':'url(#romanGold)',light='#ffeaab',shade='#8e4b15'
+ const gold=mini?'#ffda7b':'url(#romanGold)',light='#ffeaab',shade='#884111'
  let wings=''
  for(const side of [-1,1]){
-  wings+='<g transform="scale('+side+' 1)"><path d="M8 63Q21 41 52 40Q98 33 154 4Q150 30 121 49L52 91L19 104Z"/>'
-  for(let i=0;i<8;i++){
-   const x=155-i*8.8,y=3+i*14.4-i*i*.29,b=25+i*6.8
-   wings+=`<path d="M${b} ${48+i*4} Q${x-31} ${y+22} ${x} ${y} Q${x-6} ${y+29} ${b-6} ${65+i*5} L14 92Z"/>`
+  wings+=`<g transform="scale(${side} 1)"><path fill="#a65619" d="M12 45H153Q129 101 20 107Z"/>`
+  const tip=a=>[27+130*Math.cos(a),34+75*Math.sin(a)]
+  for(let i=0;i<12;i++){
+   const [x,y]=tip(i*Math.PI/24),[u,v]=tip((i+.96)*Math.PI/24),a=88-i*6.7,b=39+i*2.5
+   wings+=`<path d="M${a} ${b}L${x} ${y}Q${(x+u)/2} ${v+1} ${u-4} ${v}Q${a+9} ${b+16} ${a-9} ${b+7}Z"/>`
+   if(!mini)wings+=`<path d="M${a} ${b+5}Q${(a+u)/2} ${(b+v)/2+6} ${u-7} ${v-3}" fill="none" stroke="${light}" stroke-width="1.3"/>`
   }
-  wings+='<path d="M8 63Q23 36 59 38Q104 30 136 16Q110 45 72 51L87 51Q77 60 54 63L67 65L39 78L22 98H10Z"/>'
-  for(let i=0;i<5;i++)wings+=`<path d="M${18+i*12} ${61-i*4}q9 -15 26 -16q-9 14 -26 16Z" fill="${light}" stroke-width=".7"/>`
-  wings+='<path d="M6 101L21 111L35 131H19L5 117ZM4 108L21 137L13 146L3 126Z"/><path d="M13 92Q28 91 32 111L26 113L35 125H28L18 115L14 119L4 104Z"/>'+
-   '<path d="M26 118L37 128H24Q19 134 25 138M34 127Q40 129 36 138M30 128Q26 130 31 138" fill="none" stroke="#f2bd56" stroke-width="4"/></g>'
+  wings+='<path d="M12 46Q22 31 39 31H158Q146 45 114 47L124 49Q108 59 88 59L96 62L66 70L73 72L46 80L48 84L17 97Z"/>'
+  if(!mini)for(let i=0;i<8;i++){
+   const x=22+i*12,y=45+.55*(7-i)**2
+   wings+=`<path d="M${x} ${y}q1 -13 29 -13q-5 11 -29 13Z" stroke-width="1.1"/>`
+  }
+  wings+='<path d="M11 46Q19 30 38 30H158L143 36H44Q31 36 20 56Z"/><path d="M35 32H151" fill="none" stroke="#fff1b8"/>'+
+   '<path d="M6 86Q27 82 29 103L25 101L28 111L33 119L26 122L17 109L16 114L5 100Z"/></g>'
  }
- return '<svg class="aquila" viewBox="-162 0 324 192" role="img" aria-label="Golden Roman eagle · SPQR">'+(mini?'':'<defs><linearGradient id="romanGold" x2=".2" y2="1"><stop stop-color="#fff4b2"/><stop offset=".32" stop-color="#efb84e"/><stop offset=".61" stop-color="#fff1a3"/><stop offset="1" stop-color="#c5862a"/></linearGradient></defs>')+
-  '<g stroke="'+shade+'" stroke-width="1.6" fill="'+gold+'" stroke-linejoin="round">'+wings+
-  '<path d="M-10 53L-20 42L-14 41Q-13 17 10 21L18 25Q35 23 32 39Q29 34 17 35L9 42L20 57L16 56Q34 78 13 102L7 101L0 119L-7 101L-14 103Q-35 79 -18 54Z"/>'+
-  '<path d="M-12 32L1 27L17 29L8 34L2 32M17 28L16 35M-11 47L-3 55L3 48M-17 58L-7 67L0 59L7 67L16 57M-16 71L-8 79L0 72L8 79L16 71M-10 86L0 94L10 86" fill="none"/><circle cx="9" cy="30" r="2.5" fill="#52250e"/>'+
+ const claws=[-1,1].map(d=>`<g transform="scale(${d} 1)">${each(3,i=>`<path transform="translate(${19+i*8} 0)" d="M0 131C-9 117 8 110 8 125L5 132Q5 122 1 125Z"/>`)}</g>`).join('')
+ return '<svg class="aquila" viewBox="-162 0 324 192" role="img" aria-label="Golden Roman eagle · SPQR">'+(mini?'':'<defs><linearGradient id="romanGold" x2="0" y2="1"><stop stop-color="#fff3ae"/><stop offset=".4" stop-color="#e8a83c"/><stop offset=".72" stop-color="#ffdf79"/><stop offset="1" stop-color="#c58229"/></linearGradient></defs>')+
+  '<g stroke="'+shade+'" stroke-width="1.45" fill="'+gold+'" stroke-linejoin="round">'+wings+
+  '<path d="M-6 87L-17 119H17L6 87ZM-3 94L-7 118M3 94L7 118"/>'+
+  '<path d="M-14 28L-23 25L-33 29Q-38 14 -21 13Q-17 3 1 5Q17 6 19 25L24 33L18 32C37 53 17 88 0 103C-11 91 -32 65 -21 43L-25 45Z"/>'+
+  '<path d="M-21 13L-19 21L-30 22L-33 29M-20 14L-12 16L3 11M-12 24L-4 22L-8 29M8 19L16 30L10 28L17 41L5 35L0 45L-7 36L-16 42L-12 32" fill="none"/><circle cx="-13" cy="17" r="2.5" fill="#491e0d"/>'+
+  '<path d="M-19 48Q-12 62 -7 47Q0 64 7 47Q12 61 20 46M-18 60Q-11 75 -6 60Q0 76 6 60Q12 74 18 60M-13 73L-6 81L0 74L6 81L13 73M-6 85L0 93L6 85" fill="none"/>'+
+  '<path d="M-55 120H55V127H-55Z"/><circle cx="-55" cy="123.5" r="5"/><circle cx="55" cy="123.5" r="5"/>'+claws+
   '<path d="M-66 132H66L77 143V173L66 184H-66L-77 173V143Z" fill="#66101a" stroke="#f5cc72" stroke-width="3"/><path d="M-64 138H64L71 145V171L64 178H-64L-71 171V145Z" fill="none" stroke="#ce9340"/></g>'+
   '<text fill="#ffdf87" y="170" x="2" text-anchor="middle" style="font:600 33px Cinzel,Georgia,serif;letter-spacing:4px">SPQR</text></svg>'
 }
@@ -3882,6 +3903,41 @@ USA:'<rect width="90" height="56" fill="#eee8db"/><g fill="#b43040">'+each(7,i=>
 })[k]+'</svg></span>'}
 const logo='<svg class="logo" viewBox="-51 -31 102 62" fill="currentColor">'+[-1,1].map(m=>'<g transform="scale('+m+' 1)"><path d="M2 -9L16 -19 50 -24 43 -15 16 -10 8 -3ZM12 -6L40 -11 33 -4 14 0ZM12 3L31 -1 23 6 10 10ZM10 12L22 8 17 15 6 20ZM2 15L10 21 3 24 0 19Z"/></g>').join('')+'<path d="M-12 -6L0 -10 12 -6 10 9 0 19 -10 9Z"/><g fill="#101821">'+star(0,3,8)+'</g><path d="M-6 -10L-3 -18 -5 -21 4 -21 10 -16 4 -16 6 -10 0 -13Z"/></svg>'
 const rose='<svg class="rose" viewBox="-54 -60 108 118" fill="currentColor"><text y="-45" text-anchor="middle" font-family="Cinzel" font-size="13">N</text><g stroke="currentColor" fill="none"><circle r="31"/><circle r="26" stroke-width=".5"/>'+each(48,i=>'<path transform="rotate('+7.5*i+')" d="M0 27V'+(i%3?29:34)+'" stroke-width=".8"/>')+'</g>'+each(8,i=>'<g transform="rotate('+i*45+') scale('+(i%2?.6:1)+')"><path d="M0 0L-6 6 0 43 6 6Z" stroke="currentColor" stroke-width=".7" fill="#252e32"/><path d="M0 0L-6 6 0 43Z"/></g>')+'<circle r="5" stroke="#1d292a"/></svg>'
+function colosseum(){
+ // Project every stone course, pier and arch in the same cylindrical coordinates.
+ const point=(bay,h)=>{
+  const a=Math.PI*bay/20,depth=Math.sin(a)
+  return (242-132*Math.cos(a)).toFixed(2)+' '+(105+(19-h)*(.68+.32*depth)+11*depth).toFixed(2)
+ }
+ function course(l,r,h){return Array.from({length:Math.abs(r-l)*2+1},(_,i)=>point(l+i*Math.sign(r-l)/2,h)).join(' ')}
+ const path=(d,style='')=>`<path d="${d}" ${style}/>`
+ const band=(l,r,lo,hi,color)=>path('M'+course(l,r,hi)+' L'+course(r,l,lo)+'Z',`fill="${color}"`)
+ let scene='<g stroke-linejoin="round" stroke-width=".78" stroke="#e2be7e">'
+ scene+=path('M110 118L110 62Q156 42 229 45L253 55L288 55L295 60L334 61L347 68L362 68L374 79V118Z','fill="#1e2a30"')
+ scene+=path('M120 70Q250 32 373 82M120 74Q250 36 373 86','fill="none" opacity=".7"')
+ scene+=band(0,20,-4,0,'#5c5140')
+ for(let level=0;level<4;level++){
+  const end=[20,20,12,10][level],base=level*30,top=base+(level===3?23:30)
+  scene+=band(0,end,base,top,'#484036')
+  for(let i=0;i<end;i++){
+   const p=(x,y)=>point(i+x,base+y),pier='M'+p(.03,1)+'L'+p(.03,24)+' '+p(.13,24)+' '+p(.13,1)+'Z'
+   if(level===3){
+    scene+=path('M'+p(.1,1)+'L'+p(.1,19)+'M'+p(.19,1)+'L'+p(.19,19),'fill="none"')
+    if(i%2)scene+=path('M'+p(.36,6)+'L'+p(.36,15)+' '+p(.74,15)+' '+p(.74,6)+'Z','fill="#101c26"')
+    scene+=path('M'+p(.47,19)+'L'+p(.47,23),'stroke-width="2"')
+   }else{
+    const arch='M'+p(.24,1)+'L'+p(.24,15)+'C'+p(.24,26)+' '+p(.9,26)+' '+p(.9,15)+'L'+p(.9,1)+'Z'
+    scene+=path(arch,'fill="#101b24"')+path(pier,'fill="#8d734b"')
+    if(i>1&&i<18)scene+=path('M'+p(.36,2)+'L'+p(.36,14)+'Q'+p(.36,21)+' '+p(.65,23)+'M'+p(0,24)+'L'+p(.2,24)+'M'+p(0,3)+'L'+p(.2,3),'fill="none" opacity=".75"')
+   }
+  }
+  scene+=band(0,end,top-3,top,'#746043')
+ }
+ // Solid sloping brick buttress at the end of the surviving outer wall.
+ scene+=path('M'+point(10,113)+'L'+point(10.34,111)+' '+point(10.34,104)+' '+point(10.6,104)+' '+point(10.6,98)+' '+point(11,90)+' '+point(10,90)+'Z','fill="#766044"')
+ scene+=path('M'+point(12,90)+'L'+point(12.28,87)+' '+point(12.28,82)+' '+point(13,60)+' '+point(12,60)+'Z','fill="#766044"')
+ return scene+'</g>'
+}
 function engraving(k){
 let seed=15,rand=()=> (seed=seed*16807%2147483647)/2147483647
 let art='<svg class="etch" viewBox="0 0 388 150" preserveAspectRatio="xMaxYMax meet" fill="#14222b" stroke="#ccac72" stroke-width=".9"><g opacity=".6"><circle cx="243" cy="77" r="49" fill="#ae8652" fill-opacity=".38"/>'+each(60,i=>'<path stroke-width=".6" d="M243 24v-'+(10+rand()*66)+'" transform="rotate('+6*i+' 243 77)"/>')+'</g>'
@@ -3904,10 +3960,7 @@ if(k==='DEU'){
  art+='<path d="M80 141V84H114V55L130 36L146 55V84H350V141ZM112 55H148M130 36V24M79 92H350M80 115H350"/>'+each(24,i=>'<path d="M'+(84+11*i)+' 137V99l3-4 3 4v38Zm3-57V66"/>')
  art+='<path d="M261 146V53H257V46L264 34V29L273 22L282 2L291 22L300 29V34L307 46V53H303V146ZM261 53H303V94H261ZM259 46H306M264 34H300M258 99H306"/><circle cx="282" cy="73" r="17"/><path d="M274 66L282 73L292 62" stroke-width="2"/>'+each(12,i=>'<path d="M282 58v3" transform="rotate('+i*30+' 282 73)"/>')+each(6,i=>'<path d="M'+(266+i*6)+' 102v42"/>')+hill(151,4)
 }else if(k==='ITA'){
- // Colosseum, with the broken upper arcade.
- art+='<path d="M101 134V82Q114 45 205 38L208 55L228 60V76L247 80L250 89Q331 85 373 106V136Q245 164 101 134Z"/>'
- for(let j=0;j<3;j++)art+=each(j===0?15:j===1?8:6,i=>{let a=(i+.5)*Math.PI/15,x=237-133*Math.cos(a),y=114-26*j-(j?19:0)+8*Math.sin(a),r=.17+Math.sin(a);return `<g transform="translate(${x} ${y}) scale(${r} 1)"><path d="M-8 18V4a8 8 0 0 1 16 0v14ZM-11 -7H11M-11 21H11M-10 0V18"/></g>`})
- art+='<path d="M106 102Q142 74 245 88M112 76Q137 54 205 48M107 139Q252 170 373 139"/>'+hill(152,5)
+  art=art.replace('class="etch"','class="etch colosseum"')+colosseum()
 }else if(k==='AUT'){
  // Vienna: Karlskirche dome, twin victory columns and the portico.
  art+='<path d="M104 146V84H132V77H155V94H338V77H358V84H383V146ZM206 104V75H211Q203 40 238 22V12H248V22Q283 40 275 75H280V104Z"/><path d="M243 12V1M239 5H247M237 18H249M212 69H274M207 75H279M207 79H279"/>'
@@ -5037,10 +5090,12 @@ function migrateMilitary(){
  }
  while(s.army.length<unit.length)s.army.push(0)
  while(s.tech.length<unit.length)s.tech.push(0)
- if(legacy){
+ if(legacy&&legacyCatalog[s.k]){
   legacyCatalog[s.k].forEach((line,i)=>{s.tech[i]=Math.max(0,catalog[s.k][i].indexOf(line[s.tech[i]]))})
   if(s.rd)s.rd.j=catalog[s.k][s.rd.i].indexOf(s.rd.model)
  }
+ // Earlier saves store a generic name as well as the branch and tier.
+ if(s.rd&&europeanEquipment[s.k])s.rd.model=equipment(s.rd.i,s.rd.j)
  let o=s.op
  if(o&&o.pending==null){
   if(o.kind=='attack'&&Number.isFinite(o.oil))o.cost=[50,0,0,o.oil]
@@ -5987,6 +6042,312 @@ function unrestMonth(notes){
 
 const indicators={"ZWE":[7.115,10.975,0.2629],"ZMB":[3.807,8.7858,0.055266],"YEM":[12.796,16.74,0.80589],"VNM":[20.736,72.05,0.33178],"VEN":[77.389,22.194,1.1988],"VUT":[0.24933,0.16714,0.0039893],"UZB":[13.35,22.918,0.11268],"URY":[19.298,3.1894,0.52386],"FSM":[0.21993,0.11023,0.0035189],"MHL":[0.12023,0.048266,0.0019237],"MNP":[0.38541,0.048176,0],"VIR":[0.86254,0.10782,0],"GUM":[1.2004,0.15005,0],"ASM":[0.41853,0.052316,0],"PRI":[42.647,3.6831,0],"USA":[7639.7,266.28,295.85],"SGS":[0.04,0.005,0],"IOT":[0.04,0.005,0],"SHN":[0.04,0.005,0],"PCN":[0.04,0.005,0],"AIA":[0.04,0.005,0],"FLK":[0.04,0.005,0],"CYM":[0.26194,0.032743,0],"BMU":[2.0307,0.059526,0],"VGB":[0.14272,0.01784,0],"TCA":[0.12042,0.015052,0],"MSR":[0.04,0.005,0],"JEY":[2,0.085,0],"GGY":[1,0.06,0],"IMN":[0.92227,0.071513,0],"GBR":[1343.5,58.019,38.294],"ARE":[65.744,2.4347,1.0519],"UKR":[48.214,51.666,1.0468],"UGA":[5.7558,20.666,0.127],"TKM":[2.4822,4.1912,0.13561],"TUR":[234.7,61.025,6.6062],"TUN":[18.031,9.1613,0.3429],"TTO":[5.3292,1.2952,0.085267],"TON":[0.20887,0.10022,0.0033419],"TGO":[1.8491,4.1105,0.030853],"TLS":[0.26282,0.86815,0.0042051],"THA":[169.28,59.098,3.849],"TZA":[8.3942,30.383,0.085514],"TJK":[1.2316,5.9486,0.0058034],"TWN":[279,21.3,10],"SYR":[11.397,14.617,0.9579],"CHE":[358.15,7.0407,4.6454],"SWE":[267.05,8.8269,5.7298],"SWZ":[1.699,0.97043,0.02877],"SUR":[0.69159,0.42961,0.011065],"SSD":[3,5.2258,0.12],"SDN":[13.83,24.672,0.13876],"LKA":[13.03,17.564,0.76366],"ESP":[614.17,39.724,11.44],"KOR":[586.29,45.093,16.085],"ZAF":[171.74,44.542,3.2924],"SOM":[1.5348,7.285,0.024556],"SLB":[0.46944,0.38473,0.0075111],"SVK":[20.306,5.362,0.62962],"SVN":[21.367,1.9899,0.33466],"SGP":[87.813,3.5245,3.6728],"SLE":[0.87074,4.1792,0.025023],"SYC":[0.54073,0.075304,0.011592],"SRB":[17.922,7.6283,0.28675],"SEN":[6.3263,8.8481,0.080916],"SAU":[143.34,13.289,13.2],"STP":[0.1037,0.13489,0.0016591],"SMR":[0.20126,0.025158,0.0032202],"WSM":[0.22487,0.17457,0.0035979],"VCT":[0.31601,0.11305,0.0050561],"LCA":[0.76296,0.14821,0.012207],"KNA":[0.31349,0.042326,0.0050158],"RWA":[1.2935,5.6741,0.056449],"RUS":[395.54,148.38,12.742],"ROU":[37.43,22.684,0.98314],"QAT":[8.1379,0.49755,0.13021],"PRT":[118.12,10.026,2.0165],"POL":[142.84,38.595,2.7194],"PHL":[84.644,70.546,1.7004],"PER":[53.313,24.349,1.4135],"PRY":[9.0621,4.5798,0.20693],"PNG":[4.6361,4.6443,0.056405],"PAN":[9.5738,2.7246,0.0966],"PLW":[0.12102,0.017195,0.0019363],"PAK":[60.636,134.58,3.6659],"OMN":[15.722,2.1205,1.5138],"NOR":[151.08,4.3592,3.508],"PRK":[14,22.669,4],"NGA":[140.92,110.82,0.63941],"NER":[2.3025,9.7145,0.018431],"NIC":[4.1405,4.6429,0.03512],"NZL":[63.919,3.6734,1.1464],"NIU":[0.01,0.002,0],"COK":[0.13,0.019,0],"NLD":[452.97,15.459,8.0115],"ABW":[1.3207,0.079805,0],"CUW":[1.1611,0.14514,0],"NPL":[4.4011,22.245,0.039767],"NRU":[0.03997,0.010165,0.00063952],"NAM":[3.9785,1.6022,0.068237],"MOZ":[3.0616,15.961,0.033465],"MAR":[39.03,26.399,1.4379],"ESH":[0.3,0.2,0.01],"MNE":[1.5,0.61171,0.045],"MNG":[1.4522,2.2249,0.021281],"MDA":[1.753,2.9532,0.013346],"MCO":[3.1303,0.031609,0.050085],"MEX":[380.16,90.862,1.5626],"MUS":[4.0947,1.1225,0.013447],"MRT":[2.0917,2.312,0.031988],"MLT":[3.7094,0.37742,0.031145],"MLI":[3.3733,10.185,0.040469],"MDV":[0.39899,0.25665,0.0063838],"MYS":[88.705,20.331,2.4441],"MWI":[2.0337,10.15,0.011048],"MDG":[3.8381,14.051,0.027171],"MKD":[4.707,1.9985,0.075313],"LUX":[20.853,0.40863,0.14226],"LTU":[7.9212,3.6291,0.030454],"LIE":[2.4285,0.030776,0.038856],"LBY":[25.541,4.9068,0.40866],"LBR":[0.1348,2.1692,0.0021568],"LSO":[1.0019,1.9514,0.034373],"LBN":[11.719,3.9607,0.74626],"LVA":[5.6082,2.4851,0.04356],"LAO":[1.7635,4.9294,0.1037],"KGZ":[1.6611,4.5605,0.051599],"KWT":[27.187,1.6815,3.6924],"KIR":[0.068596,0.081234,0.0010975],"KEN":[9.0463,26.602,0.1491],"KAZ":[20.374,16.731,0.17769],"JOR":[6.7276,4.7521,0.29984],"JPN":[5639.6,125.47,49.962],"JAM":[6.5775,2.5002,0.035299],"ITA":[1177.4,56.844,17.186],"ISR":[105.43,5.545,7.8314],"PSE":[3.2828,2.4747,0],"IRL":[69.14,3.6088,0.70204],"IRQ":[12.295,20.826,0.19671],"IRN":[96.419,62.206,2.5015],"IDN":[202.13,199.89,2.4788],"IND":[360.28,960.3,9.7545],"ISL":[7.3726,0.26747,0],"HUN":[46.578,10.329,0.61218],"HND":[4.6723,5.7396,0.074758],"HTI":[2.8133,7.5625,0.001912],"GUY":[0.62163,0.75839,0.0056916],"GNB":[0.6602,1.1199,0.0022119],"GIN":[5.3857,7.5532,0.086171],"GTM":[14.655,10.313,0.15835],"GRD":[0.34217,0.10387,0.0054748],"GRC":[134.97,10.562,4.1799],"GHA":[6.4644,17.399,0.049054],"DEU":[2593.1,81.678,38.563],"GEO":[2.6937,4.6577,0.0431],"GMB":[0.786,1.2643,0.0028866],"GAB":[4.9588,1.1232,0.079342],"FRA":[1595.2,59.541,40.124],"SPM":[0.04,0.005,0],"WLF":[0.04,0.005,0],"MAF":[0.23576,0.02947,0],"BLM":[0.04,0.005,0],"PYF":[4.187,0.22212,0],"NCL":[3.6284,0.20038,0],"ATF":[0.04,0.005,0],"ALA":[0.6,0.025,0],"FIN":[134.06,5.1078,1.909],"FJI":[1.9703,0.79875,0.0347],"ETH":[7.8552,57.537,0.12246],"EST":[4.503,1.4366,0.036343],"ERI":[0.57802,2.0253,0.125],"GNQ":[0.14185,0.57126,0.0034479],"SLV":[8.9219,5.7621,0.11164],"EGY":[60.159,65.653,1.9489],"ECU":[24.433,11.591,0.475],"DOM":[16.637,7.8881,0.08445],"DMA":[0.27452,0.069469,0.0043924],"DJI":[0.49772,0.63307,0.029608],"GRL":[1.209,0.0558,0],"FRO":[0.9014,0.043611,0],"DNK":[184.85,5.2334,3.118],"CZE":[60.572,10.327,1.0654],"CYP":[9.9331,0.86269,0.29883],"CUB":[30.43,10.925,0.48688],"HRV":[22.772,4.62,1.9477],"CIV":[11,14.856,0.176],"CRI":[11.579,3.5352,0],"COD":[5.6434,44.434,0.090295],"COG":[2.116,2.7495,0.033856],"COM":[0.39277,0.49059,0.0062844],"COL":[92.507,35.805,2.6193],"CHN":[738.19,1204.9,12.385],"MAC":[7.0461,0.4093,0],"HKG":[144.65,6.1561,0],"CHL":[73.82,14.527,1.828],"TCD":[1.4459,7.0891,0.020034],"CAF":[1.8341,3.3481,0.013014],"CPV":[0.48715,0.4181,0.0062066],"CAN":[605.96,29.302,9.1769],"CMR":[10.865,13.059,0.11358],"KHM":[3.4412,10.018,0.1231],"MMR":[5.2892,42.605,3.9321],"BDI":[1.0004,6.0663,0.042109],"BFA":[2.3795,10.387,0.036863],"BGR":[18.992,8.4061,0.31115],"BRN":[7.7001,0.29119,0.28574],"BRA":[769.33,161.74,14.319],"BWA":[4.7306,1.4988,0.16587],"BIH":[1.8666,3.7156,0.029865],"BOL":[6.7152,7.8747,0.14076],"BTN":[0.29049,0.54799,0.0046479],"BEN":[2.1696,6.2268,0.034714],"BLZ":[0.81859,0.20415,0.0080529],"BEL":[288.03,10.137,4.449],"BLR":[13.973,10.194,0.17908],"BRB":[2.217,0.26204,0.035472],"BGD":[37.94,122.6,0.6201],"BHR":[6.6512,0.55888,0.30319],"BHS":[3.429,0.30146,0.054864],"AZE":[2.4173,7.6848,0.06616],"AUT":[240.09,7.9483,2.5578],"AUS":[369.89,18.005,7.6659],"HMD":[0.04,0.005,0],"NFK":[0.04,0.005,0],"ARM":[1.2867,3.3076,0.052229],"ARG":[258.03,35.07,3.802],"ATG":[0.61605,0.068189,0.0098568],"AGO":[5.5387,13.7,0.23384],"AND":[1.1787,0.063912,0.01886],"DZA":[41.764,28.47,1.2347],"ALB":[2.9386,3.1878,0.050908],"AFG":[3,17.066,0.3],"SXM":[0.25418,0.031772,0],"UNK":[2,2.1375,0.03]}
 
+// Numeric branch and tier positions are part of the save format. Each entry
+// pairs the displayed name with its history; a third field marks a programme.
+const europeanEquipment={
+ DEU:[
+  [
+   ['G3A3','The G3 was the standard Bundeswehr rifle for much of the Cold War. The A3 has a fixed stock.'],
+   ['G36','The Bundeswehr adopted this lighter rifle in the 1990s to replace the G3.'],
+   ['G36A2','An updated G36 with a revised sighting arrangement. Earlier rifles were also brought up to this standard.'],
+   ['G36A3','This version of the G36 formed part of Germany’s IdZ-ES infantry equipment programme.'],
+   ['G95K','German special operations forces adopted the compact HK416A7 under this designation.'],
+   ['G95A1','Germany chose the HK416A8 family as the successor to the G36. The A1 is the longer of the two new versions.']
+  ],[
+   ['Leopard 2A4','The most numerous Cold War production standard of West Germany’s Leopard 2.'],
+   ['Leopard 2A5','The A5 introduced the distinctive wedge-shaped armour on the turret.'],
+   ['Leopard 2A6','A longer main gun distinguishes the A6 from its predecessor.'],
+   ['Leopard 2A7','Germany received its first A7 tanks in 2014. They were rebuilt from existing vehicles.'],
+   ['Leopard 2A7V','The V stands for verbessert, or improved. The programme brought several earlier versions to a common standard.'],
+   ['Leopard 2A8','Germany ordered new-build A8 tanks with integrated active protection.','Procurement']
+  ],[
+   ['M109A3G','Germany modernised its American-designed M109 fleet with components from the FH70 programme.'],
+   ['M109A3GEA1','A German service-life extension for the M109 as its replacement was being developed.'],
+   ['PzH 2000','The first Panzerhaubitze 2000 entered German service in 1998.'],
+   ['PzH 2000 A1','An early update of the tracked howitzer revised its onboard computers.'],
+   ['PzH 2000 A2','A later Bundeswehr configuration with changes to the vehicle’s power supply and crew equipment.'],
+   ['RCH 155','A wheeled artillery programme based on the Boxer chassis, pursued by Germany and Britain.','Programme']
+  ],[
+   ['Bremen · F122','These Cold War frigates served with the German Navy in the Atlantic and beyond.'],
+   ['Brandenburg · F123','Brandenburg entered service in 1994 as the first of four frigates in her class.'],
+   ['Sachsen · F124','Three air-defence frigates replaced Germany’s last Lütjens-class destroyers.'],
+   ['Baden-Württemberg · F125','The F125 class was designed around long deployments with rotating crews.'],
+   ['Niedersachsen · F126','The F126 programme originated under the designation MKS 180.','Programme'],
+   ['F127','Germany’s proposed next generation of air-defence frigates would succeed the Sachsen class.','Programme']
+  ],[
+   ['F-4F Phantom II','The Luftwaffe flew the Phantom until 2013.'],
+   ['F-4F ICE','Improved Combat Efficiency gave German Phantoms a new radar and extended their service lives.'],
+   ['MiG-29G','Germany inherited these fighters at reunification and adapted them for NATO service.'],
+   ['Eurofighter T1','The first Eurofighter production tranche began replacing older Luftwaffe fighters in the 2000s.'],
+   ['Eurofighter T2','The second production tranche introduced a revised avionics architecture.'],
+   ['Eurofighter T3A','Germany was one of four partners in the third production tranche.'],
+   ['Eurofighter T4','Project Quadriga replaces Germany’s first-tranche Eurofighters with new aircraft.','Procurement'],
+   ['F-35A Lightning II','Germany ordered the conventional-takeoff Lightning II to take over roles from the Tornado.','Procurement']
+  ],[
+   ['Marder 1A3','The heavily revised A3 was the backbone of German mechanised infantry at reunification.'],
+   ['Marder 1A5','The A5 rebuild added underbody protection for the crew and passengers.'],
+   ['Marder 1A5A1','Germany fitted this Marder variant for service in Afghanistan.'],
+   ['Puma','The Puma entered Bundeswehr service in 2015 alongside the Marder.'],
+   ['Puma VJTF','This configuration was prepared for Germany’s NATO readiness commitment in 2023.'],
+   ['Puma S1','The S1 programme extends improvements from the readiness fleet to more of Germany’s Pumas.']
+  ],[
+   ['LARS 2','The second West German light rocket launcher system remained in use during the transition to MARS.'],
+   ['MARS','Germany introduced the tracked M270 as MARS in 1990.'],
+   ['MARS II','The European modernisation of MARS was developed with France and Italy.'],
+   ['MARS II · GMLRS','The guided rocket family marked a change in the ammunition issued to German MARS units.'],
+   ['PULS','Germany arranged an initial purchase of wheeled launchers in cooperation with the Netherlands.','Procurement'],
+   ['MARS 3','KNDS developed a European derivative of the PULS family, formerly marketed as EuroPULS.','Programme']
+  ],[
+   ['Alpha Jet A','Germany used this two-seat Franco-German design for light attack. The Luftwaffe retired it in the 1990s.'],
+   ['Tornado ECR','German ECR aircraft were built for electronic combat and reconnaissance. The game groups them with attack aircraft.'],
+   ['Tornado ECR ASSTA 3','The ASSTA programme renewed avionics across the German Tornado fleet.'],
+   ['Eurofighter · P1E','Phase 1 Enhancements brought additional air-to-ground functions to Eurofighter operators.'],
+   ['Eurofighter · P2E','The second package expanded the multirole capabilities of the European fighter.'],
+   ['Eurofighter EK','Germany’s electronic combat Eurofighter programme is intended to replace the Tornado ECR.','Programme']
+  ],[
+   ['Tornado IDS','The Luftwaffe used this strike aircraft for missions represented by the bomber branch.'],
+   ['Tornado ASSTA 1','The first German avionics upgrade introduced new mission computers to the Tornado.'],
+   ['Tornado ASSTA 2','The second stage revised cockpit displays and defensive systems.'],
+   ['Tornado ASSTA 3.0','The third modernisation connected aircraft to a shared digital information network.'],
+   ['Tornado ASSTA 3.1','New cockpit screens were among the changes in this later German rebuild.'],
+   ['F-35A · Strike','The Luftwaffe selected the F-35A for the strike role as the Tornado approaches retirement.','Procurement']
+  ],[
+   ['Gepard','This tracked anti-aircraft vehicle shared its chassis with the Leopard 1.'],
+   ['Roland','France and Germany jointly developed Roland. Germany fielded tracked and wheeled versions.'],
+   ['Ozelot','The compact Wiesel 2 forms the basis of this light air-defence vehicle.'],
+   ['Patriot PAC-3','The Luftwaffe operates Patriot as part of NATO’s integrated air defence.'],
+   ['IRIS-T SLM','The first Bundeswehr IRIS-T SLM unit was inaugurated at Todendorf in 2024.'],
+   ['Skyranger 30','Germany ordered this mobile gun system on the Boxer chassis to renew its short-range air defences.','Procurement']
+  ]
+ ],
+ FRA:[
+  [
+   ['FAMAS F1','The distinctive bullpup rifle from Saint-Étienne was standard French issue at the start of the campaign.'],
+   ['FAMAS G2','The French Navy adopted the G2, a version compatible with NATO-pattern magazines.'],
+   ['FAMAS Valorisé','The upgraded FAMAS carried revised fittings for modern sights.'],
+   ['FAMAS FÉLIN','France integrated the FAMAS into its FÉLIN soldier equipment programme.'],
+   ['HK416F-C','The compact version of the rifle France selected in 2016 to replace the FAMAS.'],
+   ['HK416F-S','The standard-length HK416F is the other principal variant issued to French forces.']
+  ],[
+   ['AMX-30B2','The B2 modernisation kept the AMX-30 in French service into the Leclerc era.'],
+   ['AMX-30B2 Brenus','French workshops fitted a limited number of B2 tanks with the distinctive Brenus armour blocks.'],
+   ['Leclerc S1','The first production series of France’s new tank entered service in the 1990s.'],
+   ['Leclerc S2','Series 2 brought changes to climate control and the engine compartment.'],
+   ['Leclerc SXXI','The final French production series featured a revised turret and improved observation systems.'],
+   ['Leclerc XLR','The SCORPION programme connects upgraded Leclercs with France’s newer armoured vehicles.']
+  ],[
+   ['AuF1','The French tracked howitzer used an AMX-30 chassis and an enclosed turret.'],
+   ['AuF1 T','This version of the AuF1 introduced a turbine auxiliary power unit.'],
+   ['AuF1 TA','A modernised French howitzer combining a refurbished chassis with updated onboard electronics.'],
+   ['CAESAR 6×6','France introduced a truck-mounted howitzer alongside its tracked artillery.'],
+   ['CAESAR · ATLAS','This stage represents CAESAR batteries operating within the French ATLAS artillery information system.'],
+   ['CAESAR Mk II','France ordered a new generation of CAESAR with a redesigned cab and chassis.','Procurement']
+  ],[
+   ['Georges Leygues','These French frigates specialised in anti-submarine duties.'],
+   ['Cassard','Cassard and Jean Bart served as the fleet’s air-defence escorts.'],
+   ['La Fayette','This frigate class is known for its clean lines and enclosed deck fittings.'],
+   ['Horizon · Forbin','Forbin and Chevalier Paul are the French ships of the joint Horizon programme.'],
+   ['FREMM · Aquitaine','Aquitaine was the first French frigate delivered under the Franco-Italian FREMM programme.'],
+   ['FDI · Amiral Ronarc’h','The lead FDI frigate gave its name to a new generation of French escorts.']
+  ],[
+   ['Mirage 2000C','The single-seat interceptor formed the core of French air defence in the 1990s.'],
+   ['Mirage 2000-5F','France rebuilt earlier Mirages to the 2000-5F standard with a new radar and cockpit.'],
+   ['Rafale M F1','The naval Rafale entered service first, initially in an air-defence configuration.'],
+   ['Rafale C F2','The land-based Rafale C joined operational French Air Force squadrons in the F2 era.'],
+   ['Rafale C F3','F3 brought several previously separate mission types into a common standard.'],
+   ['Rafale F3-R','France qualified the F3-R standard in 2018.'],
+   ['Rafale F4.1','The first part of the F4 programme emphasised information sharing between aircraft.'],
+   ['Rafale F5','The next major Rafale standard is being developed alongside a new uncrewed aircraft.','Programme']
+  ],[
+   ['AMX-10P','French mechanised infantry entered the campaign era aboard this tracked vehicle.'],
+   ['AMX-10P rénové','A refurbishment extended the life of part of the fleet until its replacement arrived.'],
+   ['VBCI','The eight-wheeled VBCI replaced the tracked AMX-10P in French infantry regiments.'],
+   ['VBCI 32 t','A reinforced version of the French infantry vehicle raised its permitted weight.'],
+   ['VBCI · SICS','The SCORPION information system links the vehicle to other French formations.'],
+   ['VBCI Mk II','KNDS demonstrated this redesigned VBCI for export. French adoption is a campaign choice.','Demonstrator']
+  ],[
+   ['LRM M270','France called its original tracked multiple rocket launcher the lance-roquettes multiple.'],
+   ['LRM · ATLAS','This stage represents French rocket artillery joining the army’s digital artillery network.'],
+   ['LRU','France converted part of its M270 fleet to the lance-roquettes unitaire standard.'],
+   ['LRU · GMLRS','Guided rockets became the principal ammunition of the rebuilt French launchers.'],
+   ['FLP-T · Thundart','Safran and MBDA developed Thundart for the French programme to replace the LRU.','Programme'],
+   ['FLP-T · Phase 2','The second phase of France’s land-based long-range fires programme is a research objective.','Programme']
+  ],[
+   ['Jaguar A','The French single-seat Jaguar was developed with Britain and served until 2005.'],
+   ['Mirage F1CT','France converted former Mirage F1 interceptors for ground attack.'],
+   ['Super Étendard Modernisé','The French Navy flew the modernised Étendard from its carriers until 2016.'],
+   ['Mirage 2000D','The two-seat D model was developed specifically for conventional strike missions.'],
+   ['Mirage 2000D RMV','The mid-life renovation kept the Mirage in service alongside the Rafale.'],
+   ['Rafale M F4','The naval Rafale flies from Charles de Gaulle. Its strengthened landing gear reflects its carrier role.']
+  ],[
+   ['Mirage IVP','France retained the Mirage IV in its strategic strike role until 1996, then used it for reconnaissance.'],
+   ['Mirage 2000N K2','The K2 was a two-seat strike variant able to perform conventional missions as well.'],
+   ['Mirage 2000N K3','The last major N standard remained in French service until 2018.'],
+   ['Rafale B F3','Two-seat Rafales took over the long-range strike role from the Mirage 2000N.'],
+   ['Rafale B F3-R','French strategic air squadrons share the Rafale family’s common upgrade cycle.'],
+   ['Rafale B F4','The two-seat F4 continues France’s use of multirole fighters for the bomber role.']
+  ],[
+   ['Roland II','The French Army carried this joint Franco-German air-defence system on a tracked AMX-30 chassis.'],
+   ['Crotale NG','France used the new-generation Crotale for short-range air defence.'],
+   ['Mistral 2','Mistral is a French short-range system used by several services.'],
+   ['SAMP/T Mamba','Mamba is France’s name for the land-based Franco-Italian Aster system.'],
+   ['Mistral 3','The third generation modernised the short-range element of French air defence.'],
+   ['SAMP/T NG','France and Italy are renewing the SAMP/T family with new national radars.','Programme']
+  ]
+ ],
+ GBR:[
+  [
+   ['L85A1','The original SA80 service rifle entered British Army use in the 1980s.'],
+   ['L85A2','Heckler & Koch rebuilt Britain’s existing SA80 rifles to improve reliability.'],
+   ['L85A2 TES','The Theatre Entry Standard brought a common set of accessories to rifles issued for overseas deployments.'],
+   ['L85A3','The third SA80 standard introduced a redesigned upper assembly and a lighter handguard.'],
+   ['L119A2','A Canadian-built carbine used by specialist British units alongside the SA80 family.'],
+   ['L403A1','Project Hunter selected the KS-1 for the Ranger Regiment and Royal Marines. Its wider issue here is a campaign choice.']
+  ],[
+   ['Challenger 1','This British tank served in the Gulf War and remained in use through the 1990s.'],
+   ['Challenger 2','The successor entered service in 1998 with a new turret and sighting systems.'],
+   ['Challenger 2 TES','The Theatre Entry Standard fitted additional protection for overseas service.'],
+   ['Challenger 2 · Black Night','BAE Systems exhibited Black Night as a proposal for the tank’s life extension.','Demonstrator'],
+   ['Challenger 2 · LEP','Rheinmetall demonstrated a new turret under the Life Extension Programme that led to Challenger 3.','Demonstrator'],
+   ['Challenger 3','Britain commissioned the conversion of Challenger 2 hulls to a new production standard.','Procurement']
+  ],[
+   ['AS90','The AS90 entered Royal Artillery service early in the 1990s.'],
+   ['AS90 · Desert','A hot-weather package adapted the tracked gun for operations in desert conditions.'],
+   ['AS90 Braveheart','The longer-barrelled British prototype did not enter series service in Britain. Its turret design influenced Poland’s Krab.','Demonstrator'],
+   ['Archer','Britain acquired Swedish wheeled howitzers as an interim replacement for AS90.'],
+   ['RCH 155 · Trial','Britain and Germany agreed to assess a Boxer-based howitzer together.','Evaluation'],
+   ['RCH 155 · MFP','The Mobile Fires Platform programme selected RCH 155 to succeed Archer. This tier represents fleet adoption.','Programme']
+  ],[
+   ['Type 42 · Sheffield','These destroyers were the Royal Navy’s main air-defence escorts before Type 45.'],
+   ['Type 23 · Duke','The Duke class became the backbone of the Royal Navy’s frigate force.'],
+   ['Type 45 · Daring','HMS Daring led a class of six air-defence destroyers.'],
+   ['Type 23 · Sea Ceptor','The Royal Navy refitted its Duke-class frigates with Sea Ceptor in place of Sea Wolf.'],
+   ['Type 31 · Inspiration','HMS Venturer is the lead ship of Britain’s new general-purpose frigate class.','Procurement'],
+   ['Type 26 · City','The City class, led by HMS Glasgow, succeeds the specialised anti-submarine Type 23 frigates.','Procurement']
+  ],[
+   ['Tornado F3','The RAF’s air-defence Tornado was a long-fuselage relative of the strike aircraft.'],
+   ['Sea Harrier FA2','This naval fighter served aboard the Invincible-class carriers.'],
+   ['Typhoon F2','The RAF initially operated its single-seat Eurofighters as air-defence fighters.'],
+   ['Typhoon FGR4','The FGR designation recognises the aircraft’s fighter, ground attack and reconnaissance roles.'],
+   ['Typhoon · Tranche 2','The second British production tranche introduced a new avionics platform.'],
+   ['Typhoon · Tranche 3','The final British production tranche incorporated provisions for future radar upgrades.'],
+   ['F-35B Lightning','RAF and Royal Navy crews operate the short-takeoff Lightning from land and carrier decks.'],
+   ['Tempest · GCAP','Britain, Italy and Japan joined forces under the Global Combat Air Programme. Tempest is the British name.','Programme']
+  ],[
+   ['FV510 Warrior','The tracked Warrior carried British armoured infantry during the Gulf War.'],
+   ['Warrior · BGTI','The Battle Group Thermal Imaging programme updated sights across the Warrior fleet.'],
+   ['Warrior TES(H)','The heavy Theatre Entry Standard added protection for deployed Warrior crews.'],
+   ['Warrior CSP','The Capability Sustainment Programme trialled a new turret before Britain cancelled the project.','Demonstrator'],
+   ['Ares','This tracked personnel carrier belongs to Britain’s Ajax family. It carries specialist teams.'],
+   ['Boxer MIV','Britain’s Mechanised Infantry Vehicle is a wheeled troop carrier. It fills the mechanised branch in this campaign.']
+  ],[
+   ['M270 MLRS','Royal Artillery launchers first saw combat in the 1991 Gulf War.'],
+   ['M270B1','Britain adopted its own B1 configuration of the tracked launcher.'],
+   ['M270B1 · GMLRS','Guided rockets entered British operational service in the 2000s.'],
+   ['M270A2','Britain began receiving rebuilt A2 launchers under its Land Deep Fires Programme.'],
+   ['M270A2 · ER GMLRS','The next stage of British procurement includes extended-range guided rockets.','Procurement'],
+   ['M270A2 · PrSM','The British Army lists the Precision Strike Missile among planned payloads for the A2.','Programme']
+  ],[
+   ['Jaguar GR1A','The RAF flew this Anglo-French attack aircraft in the 1991 Gulf War.'],
+   ['Harrier GR7','Britain’s second-generation Harrier served from both land bases and aircraft carriers.'],
+   ['Jaguar GR3A','The final single-seat RAF Jaguar upgrade introduced a revised cockpit.'],
+   ['Harrier GR9','The last British Harrier generation served with Joint Force Harrier until 2010.'],
+   ['Typhoon · P1E','The first phase of multirole enhancements expanded the Typhoon’s strike duties.'],
+   ['F-35B · Fleet Air Arm','The Royal Navy returned to carrier strike operations with the Lightning and Queen Elizabeth-class carriers.']
+  ],[
+   ['Tornado GR1','Britain’s two-seat Tornado provided the RAF’s long-range strike capability in the 1990s.'],
+   ['Tornado GR4','The GR4 mid-life update renewed the RAF’s strike aircraft from the late 1990s.'],
+   ['Tornado GR4 · Storm Shadow','The RAF first used Storm Shadow with its Tornado fleet in 2003.'],
+   ['Typhoon · Centurion','Project Centurion transferred strike duties to Typhoon before Tornado retired in 2019.'],
+   ['F-35B · Strike','British Lightning squadrons also undertake strike missions from land bases.'],
+   ['F-35A Lightning','Britain announced plans for conventional-takeoff Lightning aircraft to complement its F-35Bs.','Programme']
+  ],[
+   ['Rapier FSC','Field Standard C was the last major version of Britain’s Rapier system.'],
+   ['Starstreak HVM','Starstreak entered British service in the 1990s, replacing earlier short-range missiles.'],
+   ['Stormer HVM','The tracked Stormer carries Starstreak for mobile Royal Artillery units.'],
+   ['Land Ceptor','The British land-based launcher uses the same missile family as the Royal Navy’s Sea Ceptor.'],
+   ['Sky Sabre','Sky Sabre brought Land Ceptor, a new radar and command equipment together to replace Rapier.'],
+   ['Sky Sabre · Expansion','This tier represents Britain’s order for additional Sky Sabre systems. The name refers to a larger fleet.','Procurement']
+  ]
+ ],
+ ITA:[
+  [
+   ['Beretta BM 59','Beretta developed this Italian service rifle from the American Garand. It remained in use during the transition to the AR70/90.'],
+   ['Beretta AR70/90','The Italian Army adopted the AR70/90 family in 1990.'],
+   ['Beretta SC70/90','The folding-stock version was issued alongside the standard Italian rifle.'],
+   ['Beretta ARX160','The ARX160 emerged from Italy’s Soldato Futuro infantry programme.'],
+   ['Beretta ARX160 A2','Beretta developed the shorter A2 for specialist troops.'],
+   ['Beretta ARX160 A3','The A3 revised the fore-end and controls of the modular Italian rifle.']
+  ],[
+   ['Leopard 1A2','Italy produced many of its Leopard 1 tanks under licence at OTO Melara.'],
+   ['Leopard 1A5','Italy combined upgraded turrets with earlier Leopard hulls while the Ariete entered service.'],
+   ['C1 Ariete','Iveco and OTO Melara developed the Ariete to replace older tanks in Italian armoured regiments.'],
+   ['Ariete · PSO','The Peace Support Operations kit added external armour to selected Arietes.'],
+   ['Ariete AMV','Italy tested rebuilt prototypes under the Ammodernamento di Mezza Vita programme.','Demonstrator'],
+   ['C2 Ariete','The C2 modernisation renews the C1 fleet with a new power pack and communications equipment.','Procurement']
+  ],[
+   ['M109L','Italy rebuilt American-designed tracked howitzers to its national L standard.'],
+   ['PzH 2000','Italy chose the German-designed howitzer to succeed the M109L.'],
+   ['PzH 2000 IT','Much of Italy’s fleet was assembled under licence by Italian industry.'],
+   ['PzH 2000 · Vulcano','This stage represents the Italian artillery programme’s adoption of the Vulcano ammunition family.'],
+   ['PzH 2000 · AMV','Italy’s mid-life programme is intended to keep the tracked fleet in service for several more decades.','Programme'],
+   ['Centauro 155/39','The Italian wheeled howitzer demonstrator is also known as Porcupine. Series adoption is a campaign choice.','Demonstrator']
+  ],[
+   ['Maestrale','Eight Italian frigates formed the Maestrale class, built primarily for anti-submarine work.'],
+   ['Durand de la Penne','The Italian Navy commissioned both ships of this destroyer class in 1993.'],
+   ['Orizzonte · Andrea Doria','Italy built two air-defence destroyers under the Horizon programme with France.'],
+   ['FREMM · Bergamini','Carlo Bergamini led the Italian branch of the multinational frigate programme.'],
+   ['PPA · Thaon di Revel','Italy’s multipurpose patrol ships are built in several configurations.'],
+   ['FREMM EVO','Italy ordered an evolved pair of FREMM frigates with updated electronic systems.','Procurement']
+  ],[
+   ['F-104S ASA','Italy kept the Starfighter in service through a series of domestic upgrades.'],
+   ['Tornado ADV','Italy leased air-defence Tornados from Britain while awaiting the Eurofighter.'],
+   ['F-104S ASA-M','The final Italian Starfighter modernisation extended the type’s life until 2004.'],
+   ['F-16A ADF','Under Peace Caesar, Italy leased American fighters to bridge the transition to Typhoon.'],
+   ['F-2000A Typhoon','F-2000A is Italy’s designation for the single-seat Eurofighter.'],
+   ['F-2000A · Tranche 3','Italy’s later production aircraft were assembled at Caselle near Turin.'],
+   ['F-35A Lightning II','Italy’s Cameri facility assembles and supports Lightning aircraft for several European operators.'],
+   ['GCAP','Italy is working with Britain and Japan on the Global Combat Air Programme’s next-generation fighter.','Programme']
+  ],[
+   ['VCC-1 Camillino','Italy developed this tracked infantry carrier from its licence-built M113.'],
+   ['VCC-2','Italian workshops converted existing M113 vehicles to supplement the VCC-1 fleet.'],
+   ['VCC Dardo','The Dardo entered Italian heavy infantry service in 2002.'],
+   ['VBM Freccia','The wheeled Freccia equips Italy’s medium infantry brigades.'],
+   ['Freccia Plus','The Plus programme updates the eight-wheeled vehicle for Italian infantry units.','Procurement'],
+   ['AICS · Lynx','The Italian armoured infantry programme draws on the Lynx family through a German-Italian partnership.','Programme']
+  ],[
+   ['M270 MLRS','Italy was one of the original European partners in the tracked MLRS programme.'],
+   ['MLRS Improved','Italian launchers were rebuilt under a joint modernisation with France and Germany.'],
+   ['MLRS-I · GMLRS','Italy’s upgraded tracked launchers introduced the guided rocket family to its artillery regiments.'],
+   ['M142 HIMARS','Italy pursued wheeled launchers to complement its tracked M270 fleet.','Procurement'],
+   ['M270A2','The Italian Army initiated a rebuild of its national launcher fleet to the American A2 standard.','Programme'],
+   ['M270A2 · ER GMLRS','Extended-range guided rockets form part of Italy’s artillery renewal programme.','Programme']
+  ],[
+   ['AMX · A-11A','The Italian-Brazilian AMX succeeded older light attack aircraft in Italian service.'],
+   ['AV-8B Plus','The Italian Navy operated radar-equipped Harriers from Giuseppe Garibaldi and later Cavour.'],
+   ['Tornado ECR','Italy converted strike Tornados for electronic combat and reconnaissance duties.'],
+   ['AMX ACOL · A-11B','Italy upgraded navigation and cockpit equipment under the ACOL programme.'],
+   ['Tornado ECR · RET8','The RET8 update helped keep Italy’s specialist Tornado fleet in service.'],
+   ['F-35B Lightning II','Both the Italian Navy and Air Force operate this short-takeoff variant.']
+  ],[
+   ['Tornado IDS','Italy’s contribution to the multinational Tornado programme included a two-seat strike fleet.'],
+   ['Tornado · MLU','Italy’s first mid-life upgrade extended the service of the original IDS fleet.'],
+   ['Tornado · Storm Shadow','Italy integrated the European Storm Shadow into the strike fleet before its use in 2011.'],
+   ['Tornado · RET8','The later Italian mid-life upgrade revised cockpit equipment and communications.'],
+   ['F-35A · Strike','Italy is transferring strike missions from Tornado to the multirole Lightning II.'],
+   ['F-35A · Block 4','The multinational Block 4 effort will introduce new equipment across the Lightning fleet.','Programme']
+  ],[
+   ['SIDAM 25','Italy mounted a locally designed anti-aircraft turret on an M113 chassis.'],
+   ['Spada','The Italian Air Force used Spada to protect air bases during the late Cold War.'],
+   ['Skyguard Aspide','The Italian Army paired a Swiss-designed control system with Italian Aspide missiles.'],
+   ['SAMP/T','Italy and France jointly developed the land-based Aster air-defence system.'],
+   ['Grifo · CAMM-ER','Italy chose Grifo to replace the army’s Skyguard Aspide systems.','Programme'],
+   ['SAMP/T NG','The Italian configuration of the new generation uses Leonardo’s Kronos radar family.','Programme']
+  ]
+ ]
+}
+const equipmentBranch=i=>i===8&&europeanEquipment[s.k]?'Deep strike · Bomber role':branches[i]
+
 // Independent game ratings, compressed to keep a small economy playable.
 const startStats={}
 function baseOil(k){
@@ -6008,7 +6369,7 @@ for(const k of keys){
  const factors=[.37+economy*.009,.67+economy*.006,.65+military*.002,.24+economy*.018,.22+economy*.009,.18+people*.013]
  const partner=keys.find(j=>j!==k&&W[j].ind&&W[j].region===d.region)||'USA'
  nations[k]=[d.name,'Open campaign','Open campaign','No scripted national objectives. Choose your own course.','#446e80',d.frame,cities,factors,form,market,partner,['Alex Morgan','Sam Lee','N. Silva','A. Karim','D. Martin','R. Singh']]
- claims[k]=[];catalog[k]=standardEquipment
+ claims[k]=[];catalog[k]=europeanEquipment[k]?.map(line=>line.map(entry=>entry[0]))||standardEquipment
  governmentNames[k]=['Confederation of ','Kingdom of ','Empire of ','Kingdom of ','Republic of ','Republic of ','Military Directorate of ',"People’s Republic of ",'Holy State of '].map(prefix=>prefix+d.name)
  governmentNames[k][form]=officialNames[k]||d.name
 }
@@ -7316,13 +7677,15 @@ function techDialog(){
   let nodes=catalog[s.k][i].map((model,j)=>{
    let style=j<current?'retired':j==current?'fielded':j==current+1?'unlock':''
    let mark=j==current?'In service':j<current?'Previous':j==current+1?(busy?'Researching':'Next'):'Locked'
-   return btn('model:'+i+':'+j,'<small>'+String(j+1).padStart(2,'0')+' · '+mark+'</small><b>'+model+'</b>','','node '+style)
+   const kind=europeanEquipment[s.k]?.[i][j][2]
+   return btn('model:'+i+':'+j,'<small>'+String(j+1).padStart(2,'0')+' · '+mark+'</small><b>'+model+'</b>'+(kind?'<small class="modelKind">'+kind+'</small>':''),'','node '+style)
   }).join('')
   let gain=p?'+'+(unitPower(i,p.j)-unitPower(i))+' power per '+unit[i][0].toLowerCase()+(i==3?' · +10 naval score':''):''
   let order=!p?good('Fully modernized'):busy?good(equipmentETA(s.rd.left)+' mo remaining'):btn('develop:'+i,'Research '+p.model+' · '+equipmentETA(p.left)+' mo','FlaskConical','techBuy',!avail(p.cost)||s.rd?'disabled':'')
-  return '<section class="techRow"><div class="between"><h3>'+I(unit[i][1],18)+' '+branches[i]+'</h3><small>'+gain+'</small></div><div class="nodes">'+nodes+'</div><div class="between">'+(p&&!busy?'<div class="prices">'+costText(p.cost)+'</div>':'')+order+'</div></section>'
+   return '<section class="techRow"><div class="between"><h3>'+I(unit[i][1],18)+' '+equipmentBranch(i)+'</h3><small>'+gain+'</small></div><div class="nodes">'+nodes+'</div><div class="between">'+(p&&!busy?'<div class="prices">'+costText(p.cost)+'</div>':'')+order+'</div></section>'
  }).join('')
-  showDialog('arsenal','Military research',row('Available','<span class="prices">'+I('Factory',14)+' '+s.r[2]+I('FlaskConical',14)+' '+s.r[4]+'</span>')+note('Select any model for a field note. Research one project at a time to equip the entire branch.')+'<div class="techTree">'+tree+'</div>'+note('Includes prototypes and fictional upgrades.'),me()[0]+' · Equipment',true)
+  const footer=europeanEquipment[s.k]?'Tiers represent equipment, refits and service programmes. Research order and unit power follow campaign rules.':'Includes prototypes and fictional upgrades.'
+  showDialog('arsenal','Military research',row('Available','<span class="prices">'+I('Factory',14)+' '+s.r[2]+I('FlaskConical',14)+' '+s.r[4]+'</span>')+note('Select any model for a field note. Research one project at a time to equip the entire branch.')+'<div class="techTree">'+tree+'</div>'+note(footer),me()[0]+' · Equipment',true)
 }
 function refundText(){
  return s.op.cost.map((v,i)=>v?v+' '+res[i].toLowerCase():'').filter(Boolean).join(' + ')
@@ -7607,7 +7970,8 @@ function browseNations(){
 function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],'<span tabindex="0" data-rating="'+pick+'">'+difficulty(pick)+'</span>')+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.23')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+'</div>'+btn('browse','All countries & territories · '+keys.length,'Globe','browseAll'))+
+ const spare=featured.length%2?'<div class="comingSoon">Coming soon</div>':''
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.24')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>'+btn('browse','All countries & territories · '+keys.length,'Globe','browseAll'))+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
@@ -7908,9 +8272,10 @@ let equipmentScroll=0
 function modelDialog(i,j){
  equipmentScroll=$('.techTree')?.scrollTop||0
  const model=equipment(i,j),stage=researchStage(i,j),air=airBranches.indexOf(i),line=catalog[s.k][i]
- const story=!majors.includes(s.k)?'Standard '+branches[i].toLowerCase()+' · generation '+(j+1)+'. Equipment upgrades apply to every unit of this branch.':air>=0?aircraftNotes[s.k][air][j]:equipmentNotes[i][j]
+ const entry=europeanEquipment[s.k]?.[i][j]
+ const story=entry?esc(entry[1]):!majors.includes(s.k)?'Standard '+branches[i].toLowerCase()+' · generation '+(j+1)+'. Equipment upgrades apply to every unit of this branch.':air>=0?aircraftNotes[s.k][air][j]:equipmentNotes[i][j]
  const status=j===s.tech[i]?'In service':j<s.tech[i]?'Retired':s.rd?.i===i&&s.rd.j===j?'In research':j===s.tech[i]+1?'Available next':'Locked'
- showDialog('model',model,'<p class="atlasNote">'+story+'</p>'+row('Service status',status)+row('Power per unit',unitPower(i,j))+(air>=0?row('Oil per wing',[5,7,11][air]):'')+(j?row('Preceded by',line[j-1])+row('Research time',equipmentETA(stage.left)+' mo')+'<div class="prices">'+costText(stage.cost)+'</div>':'')+note('Scenario sequence · Capabilities and dates are game values.')+big('close','Back to research'),branches[i]+' · '+(j+1)+' / '+line.length)
+ showDialog('model',model,'<p class="atlasNote">'+story+'</p>'+(entry?.[2]?row('Real-world context',entry[2]):'')+row(entry?'Campaign status':'Service status',status)+row('Power per unit',unitPower(i,j))+(air>=0?row('Oil per wing',[5,7,11][air]):'')+(j?row('Preceded by',line[j-1])+row('Research time',equipmentETA(stage.left)+' mo')+'<div class="prices">'+costText(stage.cost)+'</div>':'')+note('Scenario sequence · Capabilities and dates are game values.')+big('close','Back to research'),equipmentBranch(i)+' · '+(j+1)+' / '+line.length)
 }
 
 // Menu, campaign and victory tracks are embedded for offline playback.
