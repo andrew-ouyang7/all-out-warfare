@@ -13485,7 +13485,9 @@ function mapBorders(k){
    if(sovereign(owner[a])===sovereign(owner[b]))(us?internal:other).push(edge)
    else (us?state:international).push(edge)
  }
- return edgeCache={stamp,state,international,internal,other,owner,province}
+ const changed=new Set()
+ for(const t of ids)if(owner[t]!==P[t].h){changed.add(owner[t]);changed.add(P[t].h)}
+ return edgeCache={stamp,state,international,internal,other,owner,province,changed,centres:{}}
 }
 let cityHits=[],battleHits=[],countryHits=[];let w,h,D,cx,cy,z,hover=null,drag,drawReq,shade
 earth.onload=()=>{shade=earth;draw()}
@@ -13495,8 +13497,47 @@ const X=x=>w/2+longitude(x-cx)*z,Y=y=>h/2-(y-cy)*z*1.23
 // A country centroid can fall between islands or across a border. Validate it
 // once per atlas and level of detail, then check ownership on every redraw.
 const countryAnchors=new WeakMap()
+// Weight the province interior points by approximate spherical area. The
+// largest connected landmass keeps distant colonies from pulling names offshore.
+const landWeights=new WeakMap()
+function landWeight(p){
+ if(landWeights.has(p))return landWeights.get(p)
+ let area=0
+ for(const ring of p.d.split('M').slice(1)){
+  const points=ring.slice(0,-1).split(' ').map(pair=>pair.split(',').map(Number))
+  let [a,b]=points.at(-1),part=0
+  for(const [x,y] of points){part+=longitude(x-a)*(Math.sin(y*Math.PI/180)+Math.sin(b*Math.PI/180));a=x;b=y}
+  area+=Math.abs(part)*354212
+ }
+ area=Math.max(1,area);landWeights.set(p,area);return area
+}
+function currentCentre(id){
+ const {centres,owner}=terrain.borders
+ if(id in centres)return centres[id]
+ const left=new Set(ids.filter(t=>owner[t]===id))
+ let main=[],area=0
+ while(left.size){
+  const group=[left.values().next().value];left.delete(group[0]);let size=0
+  for(const t of group){size+=landWeight(P[t]);for(const u of neighbors[t])if(left.delete(u))group.push(u)}
+  if(size>area){area=size;main=group}
+ }
+ if(!area)return centres[id]=null
+ const ref=P[main[0]].x
+ let x=0,y=0
+ for(const t of main){const p=P[t],f=landWeight(p)/area;x+=longitude(p.x-ref)*f;y+=p.y*f}
+ x=longitude(x+ref)
+ const dist=t=>(longitude(P[t].x-x)*Math.cos(y*Math.PI/180))**2+(P[t].y-y)**2
+ const t=main.reduce((a,b)=>dist(a)<dist(b)?a:b)
+ return centres[id]={x,y,t,area}
+}
+const titleArea=id=>terrain.borders.changed.has(id)?currentCentre(id)?.area||0:W[id].area
 function countryAnchor(id){
  const d=W[id],fine=!!terrain.fine,atlas=fineAtlas
+ if(s&&terrain.borders.changed.has(id)){
+  const centre=currentCentre(id);if(!centre)return null
+  const {x,y,t}=centre,land=geographicHit(x,y)
+  return terrain.borders.owner[land]===id?[x,y,land]:[P[t].x,P[t].y,t]
+ }
  if(!countryAnchors.has(atlas))countryAnchors.set(atlas,[{},{}])
  const cache=countryAnchors.get(atlas)[+fine]
  let anchor=cache[id]
@@ -13513,7 +13554,7 @@ function countryAnchor(id){
 // first, then try nearby geographic points clear of the capital. At very small
 // scales leave the capital marker visible instead of writing on a neighbour.
 function titlePlacement(c,id,text,anchor,size,used){
- const x=X(anchor[0]),y=Y(anchor[1]),extent=Math.sqrt(W[id].area)*z/110
+ const x=X(anchor[0]),y=Y(anchor[1]),extent=Math.sqrt(titleArea(id))*z/110
  if(x<0||y<0||x>w||y>h)return
  const fullGap=id==='USA'?.12:.32
  c.save();c.font='600 20px Cinzel';if('letterSpacing' in c)c.letterSpacing='0px'
@@ -13729,7 +13770,7 @@ function renderGround(c,width,height,D,cx,cy,z,borders,k,nationColors,accent,qui
 }
 function paint(reuse=false){
  if(s&&hover&&mode==='Unrest'&&$('#tip').style.display==='block'&&!detachment)$('#tip').textContent=unrestTip(hover)
- const c=ctx,k=pick
+ const c=ctx,k=pick,clean=s&&!sel&&!foreign&&!detachment
  const view=overlayView
  if(reuse&&s&&view&&view.style===groundStyle&&groundStyle&&view.terrain===terrain&&view.cx===cx&&view.cy===cy&&view.z===z&&view.mode===mode&&view.labels===prefs.labels&&view.hover!==hover&&!detachment&&!view.selecting&&view.game===s&&view.month===s.m&&view.page===page&&view.sel===sel){
   view.hover=hover;hoverInk();return
@@ -13751,7 +13792,7 @@ function paint(reuse=false){
    if(page==='Country'){
     for(const t of profileLand(foreign))highlight(t,'#ffdf8538','#ffebadbb',.9)
   }else if(sel&&P[sel]&&!(sel==='UNK'&&kosovoUnderSerbia()))highlight(sel,'#ffffff2a',owned(sel)?'#fff3b799':'#ffed9c',owned(sel)?.9:2.6)
-  if(s.op)highlight(s.op.t,null,'#ffdd92',3)
+  if(!clean&&s.op)highlight(s.op.t,null,'#ffdd92',3)
  }
  let used=[];cityHits=[];battleHits=[];countryHits=[]
  function free(x,y,l,H,force=false){if(x<-l||x>w+l||!force&&(x<l*.35||x>w-l*.35)||y<0||y>h||!force&&used.some(a=>Math.abs(x-a[0])<(a[2]+l)/2+6&&Math.abs(y-a[1])<(a[3]+H)/2+5))return false;used.push([x,y,l,H]);return true}
@@ -13763,7 +13804,7 @@ function paint(reuse=false){
    c.translate(x,y);c.rotate(angle);c.fillStyle=col;c.shadowBlur=font=='Cinzel'&&force?5:2;c.shadowColor=force?'#281e18':'#e5dfb657';c.fillText(t,gap/2,0)}
  c.restore()
  }
- const regional=s&&P[k]?.admin&&prefs.labels&&['Political','Cities'].includes(mode)&&z>=(['CAN','ARG','IND','AUS','BRA'].includes(k)?2.7:11)
+ const regional=s&&!clean&&P[k]?.admin&&prefs.labels&&['Political','Cities'].includes(mode)&&z>=(['CAN','ARG','IND','AUS','BRA'].includes(k)?2.7:11)
  if(regional||s&&z>=80){
   const rect=atlas.getBoundingClientRect()
   for(const el of all('#overlay .float,#overlay .mapTools,#overlay .legend')){
@@ -13789,7 +13830,7 @@ function paint(reuse=false){
  const clusters={GBR:[-1,-1],FRA:[-1,0],ITA:[-1,1],DEU:[1,-1],AUT:[1,0],UNK:[1,1]}
  const europeOverview=!s&&clusters[k]&&(z<4||k==='UNK'&&z<12)
  const seat=s?capitalOf(k):W[k].home
- if(seat&&(!s?!europeOverview:prefs.labels&&(mode!=='Alliances'||z>5)))city(seat,true)
+ if(!clean&&seat&&(!s?!europeOverview:prefs.labels&&(mode!=='Alliances'||z>5)))city(seat,true)
  if(s&&prefs.labels&&foreign&&foreign!==k&&['Foreign','Country'].includes(page)){
   const other=capitalOf(foreign)
   if(other)city(other,true)
@@ -13800,11 +13841,28 @@ function paint(reuse=false){
  if(restored(s)&&!s.customName)sz=Math.min(sz,w*.6/name.length)
  if(s?.customName)sz=Math.min(sz,w*.68/name.length,Math.max(10,38*z/name.length))
  const generic=!majors.includes(k)
- if(generic)sz=Math.min(sz,w*.7/name.length,Math.max(18,Math.sqrt(W[k].area)*z/650))
+ if(generic)sz=Math.min(sz,w*.7/name.length,Math.max(18,Math.sqrt(titleArea(k))*z/650))
  if(w<550)sz=Math.min(sz,15)
- const anchor=k==='AUT'&&s?.win&&owned(groundHit(X(16.9),Y(46.7)))?[16.9,46.7]:countryAnchor(k)
- const title=anchor&&!regional&&!europeOverview&&(z>2||k==='RUS')&&titlePlacement(c,k,name,anchor,sz,used)
+ const anchor=countryAnchor(k)
+ const title=anchor&&(!regional||z<=5)&&!europeOverview&&(s||z>2||k==='RUS')&&titlePlacement(c,k,name,anchor,sz,used)
  if(title)label(name,title.x,title.y,title.font,'#fff1cf','Cinzel',title.gap,true)
+ else if(s&&anchor&&(!regional||z<=5)){
+  // At world scale even a tiny country needs a legible, clickable name.
+  const px=X(anchor[0]),py=Y(anchor[1])
+  if(px>=0&&px<=w&&py>=0&&py<=h){
+   c.save();c.font='600 12px Cinzel';c.textAlign='center';c.textBaseline='middle'
+   const width=Math.min(w-12,c.measureText(name).width+12),x=clamp(px,width/2+5,w-width/2-5)
+   for(const dy of [-24,24,-44,44,-64,64,0]){
+    const y=py+dy
+    if(y<11||y>h-11||!free(x,y,width,18))continue
+    c.strokeStyle='#ffdf99';c.lineWidth=1.3;c.beginPath();c.moveTo(px,py);c.lineTo(x,y);c.stroke()
+    c.fillStyle='#19232ded';c.beginPath();c.roundRect(x-width/2,y-9,width,18,4);c.fill();c.stroke()
+    c.fillStyle='#ffedbe';c.fillText(name,x,y,width-8)
+    countryHits.push({k,t:anchor[2],x,y,px,py,width,height:18});break
+   }
+   c.restore()
+  }
+ }
  if(!s){
   const markers=[...new Set([...(briefings[k]?[k]:[]),'UNK','ITA',...featured])]
   const markerBottom=mapOnly?h:$('.banner').offsetTop
@@ -13847,7 +13905,7 @@ function paint(reuse=false){
    c.restore()
   }
  }
- if(!s||prefs.labels){
+ if(!clean&&(!s||prefs.labels)){
   let sites=s?active():nations[k][6].slice()
   const priority=t=>t==sel?2:P[t].region?1:0
    if(regional){
@@ -13862,11 +13920,11 @@ function paint(reuse=false){
  for(let i of countriesByArea){
  if(i===k)continue
  if(!s&&countryHits.some(b=>b.featured&&b.k===i))continue
- let d=W[i],v=Math.sqrt(d.area)*z
+ let d=W[i],v=Math.sqrt(titleArea(i))*z
   if(s&&s.ai[i].dead&&!(i==='UNK'&&kosovoUnderSerbia()&&z>24)||v<850&&z<10||v<420&&z<17)continue
  const point=countryAnchor(i);if(!point)continue
  let [x,y]=point
- if(i==='RUS'&&k==='CHN'&&z>=6&&terrain.borders.owner[geographicHit(107,56)]===i){x=107;y=56}
+ if(i==='RUS'&&k==='CHN'&&z>=6&&!terrain.borders.changed.has(i)&&terrain.borders.owner[geographicHit(107,56)]===i){x=107;y=56}
  const px=X(x),py=Y(y)
  if(px<0||px>w||py<0||py>h)continue
  const small=v<Math.max(5200,d.name.length*580),text=small?d.name:d.name.toUpperCase(),hot=!s&&hover&&P[hover]?.h===i
@@ -13890,6 +13948,7 @@ function paint(reuse=false){
  c.restore()
  }
  for(let [a,b,t] of [[135,18,'Pacific Ocean'],[77,5,'Indian Ocean'],[-66,23,'Atlantic'],[-133,33,'Pacific Ocean'],[32,80,'Arctic Ocean'],[-33,-17,'South Atlantic'],[88,-22,'Indian Ocean']])label(t,X(a),Y(b),16,'#b2c3c491','italic_placeholder'.replace('italic_placeholder','Georgia'),3,false,-.12)
+ if(clean){armyHits=[];return}
  if(s){drawAim(c);drawArmy(c);drawExpeditions(c)}
  if(s){
   drawBattles(c,used)
@@ -14029,6 +14088,10 @@ canvas.onpointerup=e=>{
  resumePan(true)
  if(!tap)return
  let pt=screen(e),battle=battleHit(...pt),t=hit(...pt),name=countryAt(...pt),city=cityAt(...pt)
+ if(s&&!t&&!armyAt(...pt)){
+  if(detachment)clearDetachment()
+  clearMapTip();sel=null;foreign='';tab='';switchPage('Overview');render();return
+ }
  if(s&&armyClick(...pt))return
  if(s&&battle)act(battle.k?'inspectRaid':'battleSite',battle.k||t)
  else if(s&&city&&city[0]===t&&owned(t)&&towns(t)[city[5]]){s.cities[t].chosen=city[5];select(t)}
@@ -14740,7 +14803,7 @@ function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],briefings[pick]?'<span tabindex="0" data-rating="'+pick+'">Campaign · '+difficulty(pick)+'</span>':stars33(pick))+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
  const spare=featured.length%2?btn('browse','All nations · '+keys.length,'Globe','browseAll'):''
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.34')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.35')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
