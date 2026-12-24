@@ -56,7 +56,10 @@ input[type=range]{accent-color:var(--gold);height:19px;margin:0;padding:0;cursor
 @media(max-height:760px){.triumph{padding:19px 28px}.triumph h1{font-size:clamp(26px,3.4vw,41px);margin:7px 0}.decree{font-size:17px}.citations{padding:10px 0;margin:14px auto 8px}.onward{padding:11px 20px;margin:9px auto 12px}.heraldry{height:clamp(118px,24vh,178px);margin-bottom:4px}.soundSettings{gap:8px}.panel:has(.soundSettings){gap:11px}}
 @media(max-width:760px){.play header>.gamePrefs{display:none}.bar button[data-act=settings]{display:inline-flex}.bar .plain{gap:4px;padding-inline:3px}.bar{gap:3px}.triumph{padding:23px 18px;width:calc(100vw - 22px)}.honourLine{font-size:11px;letter-spacing:1.2px;gap:8px}.heraldry{margin:5px auto 8px}.achievement{gap:8px;letter-spacing:.16em;font-size:12px;white-space:nowrap}.achievement:before,.achievement:after{width:32px}.triumph h1{font-size:clamp(24px,7.4vw,35px)}.decree{font-size:16px;line-height:1.44}.citations{font-size:12px;gap:13px;margin-top:17px}.citations span{flex-direction:column;gap:3px}.citations svg{width:17px;height:17px}.onward{min-width:0;width:min(100%,295px);font-size:15px}.songInfo .between{display:grid;gap:1px}#victoryLevel{width:54px}.songInfo b{font-size:12px}.level{grid-template-columns:116px 1fr 38px;font-size:12px;gap:6px}.soundSettings{gap:9px}.sampleNation .flag{width:42px}.samples .sampleNation{font-size:11px}}
 .triumph.roman{background:radial-gradient(ellipse at 50% 14%,#bc3a2d 0%,#941d21 33%,#75101b 66%,#4c0811 100%);box-shadow:0 25px 115px #000c,inset 0 0 96px #2d0007a6;border-color:#efc26b}
-.roman .heraldry>.aquila{width:70%;margin-top:-4%;filter:drop-shadow(0 6px 5px #410209a6)}
+.triumph.roman .heraldry{aspect-ratio:1;height:clamp(174px,33vh,338px);max-height:64vw;margin:0 auto 8px}
+.roman .heraldry>.aquila{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 4px 4px #410209a6)}
+@media(max-width:760px){.triumph.roman .heraldry{height:min(53vw,210px);margin:6px auto}}
+@media(min-width:761px) and (max-height:760px){.triumph.roman .heraldry{height:28vh}}
 .roman .laurel,.roman .achievement,.roman .honourLine,.roman .citations :is(b,svg){color:#ffda86}
 .roman .decree,.roman .seal,.roman .citations,.roman .nowPlaying :is(b,small,button){color:#fff0d8}
 .roman .onward{font:600 18px Cinzel,Georgia,serif;color:#5a1014;background:linear-gradient(#ffe4a2,#d4a350);border-color:#ffe3a0}
@@ -305,6 +308,9 @@ body:not(.play) .mapTools{bottom:calc(var(--banner-height,168px) + 45px)}
 .flag:has(img[alt="UNK"]),.flag:has(img[alt="Dardania"]){overflow:hidden;align-self:center;height:auto;line-height:0}
 .flag img[alt="UNK"],.flag img[alt="Dardania"]{display:block;width:100%;height:auto;aspect-ratio:auto;object-fit:cover}
 .triumph .heraldry .flag:has(img){border:0}
+.flag:has(>img[alt="GBR"]){align-self:center;height:auto;aspect-ratio:2;overflow:hidden}
+.flag img[alt="GBR"]{height:auto;aspect-ratio:2}
+.samples .sampleNation .flag:has(img[alt="GBR"]){height:auto}
 .triumph .nowPlaying,.songInfo,#seek{min-width:0;width:100%}.songInfo b{overflow-wrap:anywhere}
 .trainingCue{background:#243c49;color:#f6da9c;border:1px solid #c9a46d;padding:8px;margin-bottom:8px}
 .fieldPanel .tile.lessonTarget{box-shadow:inset 0 0 0 3px #ffda74}
@@ -3855,36 +3861,42 @@ function dualFlag(){
   '<g stroke="#482921" stroke-width="1.4" stroke-linejoin="round"><g transform="translate(59 39)">'+crown+'<path d="M-24 0h48v37a24 24 0 0 1-48 0Z" fill="#f6c75f"/><path d="M-20 4h40v33a20 20 0 0 1-40 0Z" fill="#bc2230"/><path d="M-20 18h40v18h-40Z" fill="#fff"/></g>'+
   '<g transform="translate(157 39)"><path d="M-18-4Q-17-21 0-20Q17-21 18-4Z" fill="#eab94d"/><path d="M-14-6Q-14-17-3-16V-6ZM14-6Q14-17 3-16V-6Z" fill="#b3222e"/><path d="M0-19l-5-11m-3 6 10-4" stroke="#e5b54b" stroke-width="3"/>'+crown+'<path d="M-22 0h44v37Q22 52 0 62Q-22 52-22 37Z" fill="#ba2635"/><path d="M-21 8H0v7h-21ZM-21 22H0v7h-21ZM-21 36H0v7h-20ZM-15 50H0v7h-6ZM9 8h4v7h5v4h-5v6h7v4h-7v14H9V29H2v-4h7v-6H4v-4h5Z" fill="#fff" stroke="none"/><path d="M0 46Q3 37 7 42Q11 31 16 41Q19 37 21 41Q18 53 0 61Z" fill="#29824d"/><path d="M0 0v61"/></g></g></svg></span>'
 }
-// Each wing is cut from a level bar. Feather tips follow a quarter ellipse.
+// Eagle and wreath share a 480-unit square. Rotate the leaves along two circular stems.
+function romanWreath(){
+ const leaf='<path d="M0 0C-1 -12 9 -23 29 -29C25 -12 15 1 0 0Z"/><path d="M1 -1Q13 -10 27 -27Q11 -24 1 -1" fill="#ffedaa" stroke="none"/>'
+ const branch='<path d="M0 205A205 205 0 0 0 17 -204" fill="none" stroke="#f2c774" stroke-width="3"/>'+
+  each(22,i=>`<g transform="rotate(${55-i*6.35}) translate(205 0) scale(${.91-.13*Math.cos(i*Math.PI/10.5)})"><g transform="translate(3 0)">${leaf}</g><g transform="translate(-3 0) scale(-.91 .91)">${leaf}</g></g>`)+
+  '<path d="M42 -201Q25 -217 4 -205Q25 -194 42 -201Z"/>'
+ return '<svg class="laurel" viewBox="-240 -240 480 480" aria-hidden="true"><defs><linearGradient id="laurelGold" x2=".4" y2="1"><stop stop-color="#fff0af"/><stop offset=".5" stop-color="#dfa74c"/><stop offset="1" stop-color="#a86021"/></linearGradient></defs><g stroke="#6d300d" stroke-width="1.3" fill="url(#laurelGold)">'+branch+'<g transform="scale(-1 1)">'+branch+'</g></g></svg>'
+}
 function aquila(mini=false){
- const gold=mini?'#ffda7b':'url(#romanGold)',light='#ffeaab',shade='#884111'
- let wings=''
- for(const side of [-1,1]){
-  wings+=`<g transform="scale(${side} 1)"><path fill="#a65619" d="M12 45H153Q129 101 20 107Z"/>`
-  const tip=a=>[27+130*Math.cos(a),34+75*Math.sin(a)]
-  for(let i=0;i<12;i++){
-   const [x,y]=tip(i*Math.PI/24),[u,v]=tip((i+.96)*Math.PI/24),a=88-i*6.7,b=39+i*2.5
-   wings+=`<path d="M${a} ${b}L${x} ${y}Q${(x+u)/2} ${v+1} ${u-4} ${v}Q${a+9} ${b+16} ${a-9} ${b+7}Z"/>`
-   if(!mini)wings+=`<path d="M${a} ${b+5}Q${(a+u)/2} ${(b+v)/2+6} ${u-7} ${v-3}" fill="none" stroke="${light}" stroke-width="1.3"/>`
-  }
-  wings+='<path d="M12 46Q22 31 39 31H158Q146 45 114 47L124 49Q108 59 88 59L96 62L66 70L73 72L46 80L48 84L17 97Z"/>'
-  if(!mini)for(let i=0;i<8;i++){
-   const x=22+i*12,y=45+.55*(7-i)**2
-   wings+=`<path d="M${x} ${y}q1 -13 29 -13q-5 11 -29 13Z" stroke-width="1.1"/>`
-  }
-  wings+='<path d="M11 46Q19 30 38 30H158L143 36H44Q31 36 20 56Z"/><path d="M35 32H151" fill="none" stroke="#fff1b8"/>'+
-   '<path d="M6 86Q27 82 29 103L25 101L28 111L33 119L26 122L17 109L16 114L5 100Z"/></g>'
- }
- const claws=[-1,1].map(d=>`<g transform="scale(${d} 1)">${each(3,i=>`<path transform="translate(${19+i*8} 0)" d="M0 131C-9 117 8 110 8 125L5 132Q5 122 1 125Z"/>`)}</g>`).join('')
- return '<svg class="aquila" viewBox="-162 0 324 192" role="img" aria-label="Golden Roman eagle · SPQR">'+(mini?'':'<defs><linearGradient id="romanGold" x2="0" y2="1"><stop stop-color="#fff3ae"/><stop offset=".4" stop-color="#e8a83c"/><stop offset=".72" stop-color="#ffdf79"/><stop offset="1" stop-color="#c58229"/></linearGradient></defs>')+
-  '<g stroke="'+shade+'" stroke-width="1.45" fill="'+gold+'" stroke-linejoin="round">'+wings+
-  '<path d="M-6 87L-17 119H17L6 87ZM-3 94L-7 118M3 94L7 118"/>'+
-  '<path d="M-14 28L-23 25L-33 29Q-38 14 -21 13Q-17 3 1 5Q17 6 19 25L24 33L18 32C37 53 17 88 0 103C-11 91 -32 65 -21 43L-25 45Z"/>'+
-  '<path d="M-21 13L-19 21L-30 22L-33 29M-20 14L-12 16L3 11M-12 24L-4 22L-8 29M8 19L16 30L10 28L17 41L5 35L0 45L-7 36L-16 42L-12 32" fill="none"/><circle cx="-13" cy="17" r="2.5" fill="#491e0d"/>'+
-  '<path d="M-19 48Q-12 62 -7 47Q0 64 7 47Q12 61 20 46M-18 60Q-11 75 -6 60Q0 76 6 60Q12 74 18 60M-13 73L-6 81L0 74L6 81L13 73M-6 85L0 93L6 85" fill="none"/>'+
-  '<path d="M-55 120H55V127H-55Z"/><circle cx="-55" cy="123.5" r="5"/><circle cx="55" cy="123.5" r="5"/>'+claws+
-  '<path d="M-66 132H66L77 143V173L66 184H-66L-77 173V143Z" fill="#66101a" stroke="#f5cc72" stroke-width="3"/><path d="M-64 138H64L71 145V171L64 178H-64L-71 171V145Z" fill="none" stroke="#ce9340"/></g>'+
-  '<text fill="#ffdf87" y="170" x="2" text-anchor="middle" style="font:600 33px Cinzel,Georgia,serif;letter-spacing:4px">SPQR</text></svg>'
+ const mirror=art=>art+'<g transform="scale(-1 1)">'+art+'</g>'
+ const gold=mini?'#ffda77':'url(#romanGold)',quill=mini?'#f3bc54':'url(#quillGold)'
+ const defs=mini?'':`<defs><linearGradient id="romanGold" x2=".24" y2="1"><stop stop-color="#fff3b3"/><stop offset=".28" stop-color="#eab450"/><stop offset=".48" stop-color="#a65d17"/><stop offset=".65" stop-color="#ffe292"/><stop offset="1" stop-color="#bf731e"/></linearGradient><linearGradient id="quillGold"><stop stop-color="#975013"/><stop offset=".27" stop-color="#edb854"/><stop offset=".48" stop-color="#fff0a7"/><stop offset=".71" stop-color="#eaba5d"/><stop offset="1" stop-color="#a55c13"/></linearGradient></defs>`
+ // Draw the flight feathers first so the shorter coverts overlap their roots.
+ let wing='<path d="M23 -65Q74 -41 71 -92C75 -159 138 -124 151 -33Q159 44 127 109Q84 36 28 10Z" fill="#884113"/>'
+ wing+=each(7,i=>{
+  const x=43+15*i,y=17+[0,10,31,56,84,100,108][i],bend=i*i*.58
+  return `<g transform="translate(${x} -33)" fill="${quill}"><path d="M-12 0Q-17 ${y*.6} ${-7-bend} ${y+25}Q${3-bend} ${y+48} ${12-bend} ${y+24}Q22 ${y*.46} 12 -9Z"/>`+
+   (mini?'':`<path d="M2 6Q6 ${y*.55} ${2-bend} ${y+24}" fill="none" stroke="#fff2ae" stroke-width="1.4"/>`)+'</g>'
+ })
+ if(!mini)for(let row=0;row<2;row++)wing+=each(6,i=>{
+  const x=43+i*19-row*3,y=-37-row*24-(i<4?i*2:10)
+  return `<path transform="translate(${x} ${y}) rotate(${-i*2})" d="M-13 -14Q-14 17 -9 31Q0 45 10 30Q15 17 12 -15Z" fill="${quill}"/>`
+ })
+ wing+='<path d="M24 -81C78 -60 68 -83 66 -106C63 -149 100 -154 129 -119Q146 -96 153 -51Q141 -52 134 -68Q136 -37 119 -53L108 -71Q108 -44 92 -56L84 -65Q82 -40 65 -54Q59 -38 41 -51L25 -59Z"/>'+
+  '<path d="M68 -97C51 -158 117 -159 146 -83Q135 -78 117 -103Q127 -76 110 -79L92 -102Q98 -74 80 -82Z"/>'+
+  '<path d="M72 -113C73 -153 111 -140 129 -113" stroke="#fff3ba" fill="none" stroke-width="3"/>'
+ const body='<path d="M-19 32L-33 128H33L19 32Z"/><path d="M0 103Q-33 86 -23 24H23Q33 86 0 103Z"/>'+
+  mirror('<path d="M11 45L44 121H57L35 43Z"/><path d="M4 37Q47 24 60 77L50 72L56 90L43 83L40 95Q9 81 4 37Z"/><path d="M13 46L23 69L25 63L39 79L35 65L48 72L39 49M37 93L50 89M40 99L53 95M42 104L54 101"/>')+
+  '<path d="M-18 -105C-33 -67 -66 -10 -31 39Q0 84 31 39C66 -10 33 -67 18 -105Z"/>'
+ const breast=mini?'':[2,3,4,5,4,3,2].map((count,r)=>each(count,i=>`<path transform="translate(${(i-(count-1)/2)*17} ${40-r*18})" d="M-9 -11L-11 2Q-8 11 0 17Q8 11 11 2L9 -11Q0 -19 -9 -11Z" fill="${quill}"/>`)).join('')
+ const head='<path d="M-27 -99L-20 -117L-26 -115Q-17 -139 21 -141L19 -137Q48 -140 42 -119Q37 -129 20 -119L30 -117L14 -110L21 -92L14 -94L21 -77L7 -83L1 -72L-8 -85L-19 -78L-16 -93L-28 -87L-20 -103Z"/>'+
+  '<path d="M20 -136L18 -126L23 -121M-11 -123L20 -134M0 -110L15 -114" fill="none"/><circle cx="8" cy="-126" r="3.6" fill="#391a0d"/><circle cx="9" cy="-127" r="1.2" stroke="none" fill="#fff"/>'
+ const tablet=mirror('<path d="M72 166L148 131L138 146L157 145L84 178L156 205L137 206L144 220L69 183Z"/><path d="M76 158Q140 153 164 173Q143 194 76 188Z"/>'+(mini?'':each(10,i=>`<path transform="translate(${90+i*6} 173) scale(1 ${1-i*i*.006})" d="M0 -15L10 15" stroke-width="2" stroke="#965315"/>`)))+
+  '<path d="M-88 116H88V224H-88Z"/><path fill="#ffda80" d="M-81 123H81V217H-81Z"/><path fill="none" d="M-64 130H64Q64 140 74 140V200Q64 200 64 210H-64Q-64 200 -74 200V140Q-64 140 -64 130Z"/>'+
+  mirror(each(3,i=>`<path transform="translate(${32+i*12} 0)" d="M0 133C-13 109 4 95 8 114L7 131Q3 110 0 133Z"/>`))
+ return `<svg class="aquila" viewBox="${mini?'-302 -149 604 378':'-240 -240 480 480'}" role="img" aria-label="Golden Roman eagle · SPQR">${defs}<g stroke="#673108" stroke-width="${mini?4:2.1}" fill="${gold}" stroke-linejoin="round">${mirror(wing)+body+breast+head+tablet}</g><text x="0" y="188" text-anchor="middle" fill="#6c2d0d" style="font:600 49px Cinzel,Georgia,serif">SPQR</text></svg>`
 }
 function restoredFlag(k){
  if(k==='AUT')return dualFlag()
@@ -4152,7 +4164,7 @@ function tick(){
  normalize();if(!s.owned.some(t=>!s.rebels[t])||s.st<=0)s.loss=true
  referendumMonth(notes)
  if(s.k=='USA')s.hold=ready()?Math.min(s.hold+1,12):0
- let met=!s.win&&victory()
+ let met=!s.win&&victory()&&!hongKongDecision()
  if(met&&!s.announced)notes.push('Grand Ambition ready. Open Ambition to complete it.')
  s.announced=met
  return notes
@@ -5530,7 +5542,7 @@ function finishBattle(won){
  if(s.loss)return checkEvents()
  const report=[msg,'Field command · '+sum(enemyLoss)+' enemy losses · Round '+Math.min(16,b.round)+'.',...(s.deferredReport||[]),...(s.timeline.occupations?.splice(0)||[])]
  delete s.deferredReport
- if(s.event!=null){s.deferredReport=report;save();checkEvents()}else{save();showSituation(report)}
+ if(s.event!=null||hongKongDecision()){s.deferredReport=report;save();checkEvents()}else{save();showSituation(report)}
 }
 function splitCells(b,u){
  if(!u||u.side||u.done||u.moved||headcount(u)<2)return []
@@ -6583,6 +6595,31 @@ function historicalFront(a,b,title,notes){
  return true
 }
 const handoverPower=150,handoverRelations=50
+const hongKongChoices={return:5,refuse:-40}
+const hongKongRelations=choice=>clamp(s.ai.CHN.rel+hongKongChoices[choice],0,100)
+function hongKongDecision(){
+ if(s.k!=='GBR'||s.timeline.handovers?.HKG!=='choice')return false
+ // A battle resolved after the calendar advanced can change the administrator.
+ if(!owned('HKG')){s.timeline.handovers.HKG='cancelled';return false}
+ if(!alive('CHN')||!alive('GBR')){s.timeline.handovers.HKG='pending';return false}
+ return true
+}
+function decideHongKong(choice){
+ if(!hongKongDecision()||!Object.hasOwn(hongKongChoices,choice))return
+ const transfer=choice==='return',before=s.ai.CHN.rel,after=hongKongRelations(choice)
+ s.timeline.handovers.HKG=transfer?'completed':'refused'
+ if(transfer){
+  peacefulTransfer('HKG','CHN')
+  if(sel==='HKG'&&page==='Region')select('HKG')
+  if(!s.owned.some(t=>!s.rebels[t]))s.loss=true
+  if(!s.win)s.announced=false
+ }
+ s.ai.CHN.rel=after
+ const result=transfer?'Hong Kong handover · China resumes sovereignty over Hong Kong.':'Britain refuses the handover and retains Hong Kong.'
+ const message=result+' Relations with China: '+before+' → '+after+'.'
+ dispatchNews(s.deferredReport??=[],message,'HKG')
+ closeDialog();save();render();checkEvents()
+}
 function administeredBy(t,parent){
  return t===s.k?s.timeline.local===parent&&owned(t):holder(t)===parent
 }
@@ -6610,6 +6647,11 @@ function checkHandover(t,parent,title,notes,due){
  if(records[t]!=='pending'&&(!due||records[t]))return
  if(!administeredBy(t,parent)){
   records[t]='cancelled'
+  return
+ }
+ // The British player decides at expiry, including when diplomacy is strained.
+ if(t==='HKG'&&s.k==='GBR'){
+  records.HKG=alive('CHN')&&alive('GBR')?'choice':'pending'
   return
  }
  const reason=handoverBlock(t,parent)
@@ -6683,7 +6725,7 @@ const restorations={
  GBR:{name:'British Empire',title:'Rule, Britannia!',style:'Global empire',color:'#a44a54',rank:8,partner:'CAN',
   leaders:['Arthur Bennett','Eleanor Hughes','George Ward','Victoria Grant','Henry Clarke','Margaret Lewis'],
   goal:'Restore the British Empire at its greatest extent, from Canada and the Cape to India, Australia and the Pacific.',
-  opening:'Start with Canada and the dominions. Build trade income, secure the Suez route and use the regional lists to find distant islands. Watch the Hong Kong handover in 1997.',
+   opening:'Start with Canada and the dominions. Build trade income, secure the Suez route and use the regional lists to find distant islands. Decide Hong Kong’s future in July 1997.',
   description:'Reunite the empire at its peak around 1920, including dominions, colonies, protectorates and mandates. Select any region to locate even the smallest islands.',action:'Restore the British Empire',
   lands:[['British Isles','GBR IRL IMN JEY GGY'],['Mediterranean','GB-GIB MLT CYP EGY'],['North Atlantic & Americas','CAN BMU BHS BLZ GUY FLK SGS'],['West Indies','JAM CYM TCA VGB AIA MSR ATG KNA DMA LCA VCT BRB GRD TTO'],['West Africa & Atlantic','GMB SLE GHA NGA CM-CAM SHN'],['Nile & East Africa','SDN SSD SO-SOM KEN UGA TZA MWI'],['Southern Africa','ZMB ZWE BWA NAM ZAF LSO SWZ'],['Middle East & Gulf','ISR PSE JOR IRQ KWT BHR QAT ARE YE-ADE'],['South Asia & Indian Ocean','IND PAK BGD MMR LKA MDV MUS SYC IOT'],['Far East','MYS SGP BRN HKG'],['Australasia','AUS NZL PNG NFK HMD'],['Pacific islands','FJI SLB VUT TON WSM KIR KI-TUV NRU COK NIU PCN']].map(([name,ids])=>[name,ids.split(' ')])},
  ITA:{name:'Eastern Roman Empire',title:'Pax Romana',style:'Mediterranean reconquest',color:'#9b2739',rank:6,partner:'GRC',motto:'Senatus Populusque Romanus',
@@ -7516,12 +7558,24 @@ function content(){
  if(page=='Ambition')return ambitionUI(g)
  if(page=='History')return worldNewsUI()+cap('Previous leaders')+(s.past.map(a=>'<div>'+esc(a.name)+' · '+(s.epoch+Math.floor(a.start/12))+'–'+(s.epoch+Math.floor(a.end/12))+note(a.reason)+'</div>').join('')||note('Your first term is underway.'))+cap('National chronicle')+s.logs.map(a=>'<div><small class="gold">'+a[0]+'</small><div>'+esc(a[1])+'</div></div>').join('')
 }
+function hongKongDialog(){
+ const option=(choice,label,icon)=>{
+  const end=hongKongRelations(choice),change=end-s.ai.CHN.rel
+  return action('hongKong:'+choice,label,icon,[],'Relations with China: '+s.ai.CHN.rel+' → '+end+' '+(choice==='return'?good:bad)('('+plus(change)+')'))
+ }
+ showDialog('hongKong','Hong Kong handover',
+  '<p>The 99-year lease on the New Territories has expired. Under the Sino-British Joint Declaration, China is due to resume sovereignty over Hong Kong on 1 July 1997.</p>'+
+  option('return','Return Hong Kong to China','Handshake')+option('refuse','Refuse the handover','Flag')+
+  (s.win?'':note('Hong Kong remains a target for Rule, Britannia! If you return it, you will need to regain control before restoring the empire.')),
+  'British Cabinet · '+date(),false,true)
+}
 function handoverNote(t){
  const entry=transitions.find(([y,m,id,parent])=>t===id&&(calendarMonth()<monthKey(y,m)||s.timeline.handovers?.[t]==='pending')&&administeredBy(t,parent))
  if(!entry)return ''
  const [y,m,,parent,to]=entry
  if(to==='CHN'){
   const pending=s.timeline.handovers?.[t]==='pending'
+  if(s.k==='GBR'&&t==='HKG')return cap(pending?'Handover postponed':'Handover · July 1997')+note(pending?'The Cabinet will decide once both governments are in place.':'When the New Territories lease expires, you will decide whether to return Hong Kong to China. Refusing will severely damage relations with China.')
   return cap(pending?'Handover postponed':'Handover · '+(t==='HKG'?'July 1997':'December 1999'))+note('Both governments must be at peace. China needs all '+homes.CHN.length+' original regions, '+handoverPower+' military power and '+handoverRelations+' relations with '+W[parent].name+'.')+note(handoverBlock(t,parent)||'Conditions met. Reviewed monthly from the scheduled date.')
  }
  return note(W[t].name+' · '+W[parent].name+' administration. '+(to===t?'Independence':'Handover to China')+' scheduled for '+new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})+'.')
@@ -7971,7 +8025,7 @@ function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],'<span tabindex="0" data-rating="'+pick+'">'+difficulty(pick)+'</span>')+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
  const spare=featured.length%2?'<div class="comingSoon">Coming soon</div>':''
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.24')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>'+btn('browse','All countries & territories · '+keys.length,'Globe','browseAll'))+
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.25')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>'+btn('browse','All countries & territories · '+keys.length,'Globe','browseAll'))+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
@@ -8088,6 +8142,7 @@ function raidAlert(k){
  r.unread=false;save()
 }
 function pendingAlert(){
+ if(hongKongDecision()){hongKongDialog();return true}
  if(stabilityAlert())return true
  const k=incoming().find(j=>s.ai[j].raid.unread)
  if(k){raidAlert(k);return true}
@@ -8455,7 +8510,8 @@ function victoryFlag(k){
  if(k!='RUS')return flag(k,true)
  return '<span class="flag"><svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#c52028"/><g fill="#ffda57"><g fill="none" stroke="#ffda57" stroke-width=".6">'+star(20,6.2,3.7)+'</g><path d="M11 16l6-6 5 1-8.5 8.5ZM15 16l2-2 12.4 12.4-2 2Z"/><path d="M20 9C28 15 28 23 21 24Q17 25 14 21L11 23Q18 32 26 26C33 20 27 13 20 9ZM14 21L8 27Q7 30 10 29L16 23Z"/></g></svg></span>'
 }
-function laurels(){
+function laurels(roman){
+ if(roman)return romanWreath()
  let art='<svg viewBox="-220 -120 440 246" class="laurel" aria-hidden="true" fill="currentColor">'
  for(let side of [-1,1]){
   art+='<g transform="scale('+side+' 1)"><path fill="none" stroke="currentColor" stroke-width="2" d="M22 104Q192 92 182 -54"/>'
@@ -8475,7 +8531,7 @@ function showVictory(k,preview=false){
  let title=nations[k][2],accent=['USA','UNK'].includes(k)?'#284f78':'#773731'
  let ribbon='<div class="citations">'+[['Factory','+25%','Industry'],['Swords','+20%','Combat power'],['Landmark','+50%','Political power']].map(([ic,v,t])=>'<span>'+I(ic,20)+'<b>'+v+'</b> '+t+'</span>').join('')+'</div>'
  let controls='<div class="nowPlaying">'+icon('toggleSong','Play','Play')+'<div class="songInfo"><div class="between"><b>'+trackTitles[k]+'</b><small id="timecode"></small></div><input type="range" min="0" max="1000" value="0" id="seek" aria-label="Playback position"></div>'+icon('songMute','Volume2','Mute')+'<input type="range" id="victoryLevel" aria-label="Victory music volume" data-level="ceremony" min="0" max="100" value="'+prefs.ceremony+'"></div>'
- modal.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="winTitle" class="triumph '+(roman?'roman ':'')+(prefs.reduce?'still':'')+'" style="--accent:'+accent+'"><div class="sunburst"></div><div class="cornerwork"></div><div class="honourLine"><span>'+stamp+'</span><span>'+nation+'</span></div><div class="heraldry">'+laurels()+(roman?aquila():victoryFlag(k))+'</div><div class="triumphCopy"><div class="achievement">Grand Ambition Completed</div><h1 id="winTitle">'+title+'</h1>'+motto(k)+'<div class="decree">'+declarations[k].join(' ')+'</div></div><div class="triumphFooter">'+ribbon+(record?'<div class="seal">Under the leadership of '+esc(record.leader)+'</div>':'')+btn('close',onward+I('ArrowRight',18),'','primary onward')+controls+'</div></div>'
+ modal.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="winTitle" class="triumph '+(roman?'roman ':'')+(prefs.reduce?'still':'')+'" style="--accent:'+accent+'"><div class="sunburst"></div><div class="cornerwork"></div><div class="honourLine"><span>'+stamp+'</span><span>'+nation+'</span></div><div class="heraldry">'+laurels(roman)+(roman?aquila():victoryFlag(k))+'</div><div class="triumphCopy"><div class="achievement">Grand Ambition Completed</div><h1 id="winTitle">'+title+'</h1>'+motto(k)+'<div class="decree">'+declarations[k].join(' ')+'</div></div><div class="triumphFooter">'+ribbon+(record?'<div class="seal">Under the leadership of '+esc(record.leader)+'</div>':'')+btn('close',onward+I('ArrowRight',18),'','primary onward')+controls+'</div></div>'
  prepareAudio(fanfare,k);fanfare.currentTime=0
  syncAudio()
 }
@@ -9214,6 +9270,7 @@ function closeDialog(){$('#app').inert=false;dialog='';modal.innerHTML=''}
 function checkEvents(){
  if(s.battle&&!s.loss)return battleView()
  if(s.loss)showDialog('loss','Your government fell','<p>'+(!s.owned.some(t=>!s.rebels[t])?'You lost your last loyal territory.':'Stability reached zero.')+'</p>'+btn('restore','Load checkpoint','History')+btn('back','Return to main menu','House'),'Campaign ended',false,true)
+ else if(hongKongDecision())hongKongDialog()
  else if(s.event!=null){
  let e=events[s.event];showDialog('event',e[0],'<p>'+e[1]+'</p>'+[2,4].map(i=>btn('choose:'+i,e[i],'ChevronRight','',avail(e[i+1].slice(0,6).map(x=>-x))?'':'disabled')).join(''),'National event · '+date(),false,true)
  }else pendingAlert()
@@ -9223,14 +9280,15 @@ function advance(){
  if(pendingAlert())return
  if(s.tut==2)complete('step');let order=s.op,old=s.leader,crews=s.build.length;let notes=tick();if(s.loss)syncAudio();if(prefs.buildPause&&s.build.length<crews)pause()
  const warning=incoming().some(k=>s.ai[k].raid.unread)
- if(notes.length||s.event!=null||s.loss||warning)pause()
- if(notes.length&&(s.battle||s.event!=null||(warning||s.st<25&&!s.stabilityWarned)&&old===s.leader))s.deferredReport=notes.filter(n=>!n.startsWith('Field command · '))
+ const decision=s.event!=null||hongKongDecision()
+ if(notes.length||decision||s.loss||warning)pause()
+ if(notes.length&&(s.battle||decision||(warning||s.st<25&&!s.stabilityWarned)&&old===s.leader))s.deferredReport=notes.filter(n=>!n.startsWith('Field command · '))
  if(order&&!s.op&&s.raised&&order.kind!='attack'&&page=='Foreign')previewMap()
  if(page==='Foreign'&&!owned(sel)&&holder(sel)!==foreign){foreign=holder(sel);tab='talk'}
  if(page==='Country'&&!alive(foreign))switchPage('Overview')
  if(!s.loss)save();if(!owned(sel)&&page=='Region'||page=='Foreign'&&(s.ai[foreign].dead||owned(sel)))page='Overview'
  render()
- if(s.battle||s.loss||s.event!=null)checkEvents()
+ if(s.battle||s.loss||decision)checkEvents()
  else if(old!==s.leader)successionReport(old,notes)
  else if(!warning&&notes.length&&s.st>=25)showSituation(notes)
  else if(!pendingAlert()&&notes.length)showSituation(notes)
@@ -9274,6 +9332,7 @@ function toggleSidebar(){
  mapPointers.clear();drag=null;hover=null;$('#tip').style.display='none';resize(false)
 }
 function act(a,b,c){
+ if(dialog==='hongKong'){if(a==='hongKong')decideHongKong(b);return}
  if(archiveAction(a,b)||trainingAction(a,b))return
  if(a==='sidebar')return toggleSidebar()
  if(mapOnly&&['back','begin','load','restore','tutorial'].includes(a))toggleSidebar()
