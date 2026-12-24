@@ -10878,7 +10878,7 @@ function localDefense(t,enemy){
  const support=P[t].h!==s.k?(groundForce(a)?.65:.1):1
  return defenseFactor()*((local*1.18+support*(Math.min(reserve*.42,100)+localLevels(t)*(has(1,11)?9:5)+12))*(has(1,2)?1.3:1)+provinceB(t,5)*(has(1,6)?50:35))
 }
-function resolve(result){
+function resolve(result,fallback=false){
  const o=s.op,{t,k}=o,a=s.ai[k],v=combat(t),won=result?result.won:rand(100)<v.chance
  const losses=result?.loss||sampleLoss(o.force,Math.min(sum(o.force),won?Math.floor(sum(o.force)*.14):Math.ceil(sum(o.force)*.32)))
  const loss=removeTroops(o.from,losses);o.force=forceDiff(o.force,loss)
@@ -10893,7 +10893,7 @@ function resolve(result){
  }else if(result||extra){s.garrisonLoss[t]={k,loss:enemyLoss,until:s.m+8}}
  loseStability(won?1:4);s.leader.stress+=won?3:10;s.op=null;syncFront()
  const region=s.unitedUlster&&t===north?ulster:t
- const msg=(won?'Victory in ':'Defeat in ')+P[t].n+'. '+lossLine(loss)+(result||extra?' '+lossLine(enemyLoss,k):'')+(won&&s.occ[region]?' Integrate the territory in Cities.':'')+independence
+ const msg=(fallback?'Auto-resolve after tactical defeat · ':'')+(won?'Victory in ':'Defeat in ')+P[t].n+'. '+lossLine(loss)+(result||extra?' '+lossLine(enemyLoss,k):'')+(won&&s.occ[region]?' Integrate the territory in Cities.':'')+independence
  reviewRelief(k);battleReport(region,won?'Victory':'Defeat',msg,true);return clash?msg+' '+clash:msg
 }
 
@@ -11083,7 +11083,7 @@ function plannerView(){
  const preview=(attack?cap('Defenders')+forceStrip(j.enemy,j.k)+row('Attack / defense',j.at+' / '+j.d)+row('Auto victory',j.chance+'%')+bar(j.chance,100):row('Remaining here',sum(max)-sum(a)))+(!coasts.has(t)?note('Inland · Fleet support unavailable.'):'')
  const buttons=btn('sendForce:auto',attack?'Auto-resolve':'Issue order','Check','primary',lock==='Insufficient resources'?'disabled data-shortage="Resources"':lock?'disabled':'')+(attack?btn('sendForce:manual','Manual battle','Swords','primary',lock==='Insufficient resources'?'disabled data-shortage="Resources"':lock?'disabled':''):'')
  const scroll=$('.pickRows')?.scrollTop||0
- showDialog('planner',P[t].n,source+'<div class="briefGrid"><div>'+cap('Commit · '+sum(a))+'<div class="routes">'+btn('fillForce:all','All')+btn('fillForce:none','Clear')+btn('fillForce:half','Half')+'</div><div class="pickRows">'+rows+'</div></div><div>'+preview+(j.naval?row('Sea route',fmt(j.km)+' km'):'')+row('Duration',j.total+' mo')+'<div class="prices">'+costText(cost)+'</div>'+note(lock||(attack?'Manual command starts on arrival. Losses are permanent.':'Unselected troops stay behind.'))+'<div class="stack">'+buttons+'</div></div></div>',attack?'Battle orders':kind==='raise'?'Raise reserves':'Move detachment',true)
+ showDialog('planner',P[t].n,source+'<div class="briefGrid"><div>'+cap('Commit · '+sum(a))+'<div class="routes">'+btn('fillForce:all','All')+btn('fillForce:none','Clear')+btn('fillForce:half','Half')+'</div><div class="pickRows">'+rows+'</div></div><div>'+preview+(j.naval?row('Sea route',fmt(j.km)+' km'):'')+row('Duration',j.total+' mo')+'<div class="prices">'+costText(cost)+'</div>'+note(lock||(attack?'Win manually or get one auto-resolve with your original forces on defeat. Retreat forfeits it.':'Unselected troops stay behind.'))+'<div class="stack">'+buttons+'</div></div></div>',attack?'Battle orders':kind==='raise'?'Raise reserves':'Move detachment',true)
  $('.pickRows').scrollTop=scroll
 }
 function issueForce(manual,confirmed=false){
@@ -11161,12 +11161,37 @@ const stackPower=u=>round(headcount(u)*individualPower(u))
 const powerBonus=(u,v)=>clamp(round(32*(individualPower(u)/Math.max(1,individualPower(v))-1)),0,75)
 const hillCover=(b,u)=>canHold(u)&&b.tiles[u.p]==='hill'
 const attackRange=(b,u)=>u.range+Number(hillCover(b,u)&&[2,6,9].includes(u.i))
-function hitValue(b,u,v){
+// Manual fire only. Values are [damage multiplier, critical hit percent].
+const fieldCounters=[
+ {9:[1.65,20]},
+ {0:[1.65,20],2:[2.15,25],6:[2.15,25]},
+ {0:[2.1,25],9:[2.25,30]},
+ {0:[2.1,20],2:[2,25],6:[2,25]},
+ {4:[1.8,20],7:[2.25,35],8:[2.65,40]},
+ {0:[1.9,20],2:[2.1,25],6:[2.1,25],9:[2.1,25]},
+ {0:[2.15,25],9:[2.35,35]},
+ {1:[2.2,35],5:[2.25,30],3:[2,30]},
+ {1:[1.88,45],5:[2.35,35],3:[2.25,35],0:[1.85,20]},
+ {4:[2.55,35],7:[2.65,40],8:[2.8,40]}
+]
+const counterOf=(u,v)=>fieldCounters[u.i]?.[v.i]
+function firePreview(b,u,v){
+ const counter=counterOf(u,v),base=Math.min(v.hp,hitValue(b,u,v))
+ return 'Hit '+base+' · Power bonus +'+powerBonus(u,v)+'%'+(counter?' · Counter ×'+counter[0]+' · '+counter[1]+'% critical: '+Math.min(v.hp,hitValue(b,u,v,true))+' HP':'')
+}
+function criticalHit(b,u,v){
+ const counter=counterOf(u,v);if(!counter)return false
+ // Stable per pairing and round, even after Reset turn or loading a save.
+ const seed=(b.fireSeed??b.seed)^Math.imul(b.round,0x9e3779b1)^Math.imul(u.id+1,0x85ebca6b)^Math.imul(v.id+1,0xc2b2ae35)
+ const roll=dice(seed);roll();return roll()*100<counter[1]
+}
+function hitValue(b,u,v,critical=false){
  const cover=hillCover(b,v)?.7:1,high=hillCover(b,u)?1.12:1
  const flank=liveUnits(b).some(w=>w!==u&&w.side===u.side&&canHold(w)&&gridDist(w.p,v.p)===1)?1.25:1
  const shell=([2,6].includes(u.i)&&gridDist(u.p,v.p)===1)?.65:1
  const entrenched=v.guard?.7:1
- return Math.max(1,round(u.damage*Math.pow(headcount(u),.74)*matchup(u.i,v.i)*(1+powerBonus(u,v)/100)*cover*high*flank*shell*entrenched))
+ const multiplier=counterOf(u,v)?.[0]??matchup(u.i,v.i)
+ return Math.max(1,round(u.damage*Math.pow(headcount(u),.74)*multiplier*(1+powerBonus(u,v)/100)*cover*high*flank*shell*entrenched*(critical?1.65:1)))
 }
 function movesFor(b,u){
  const reach=new Map([[u.p,0]]),queue=[u.p]
@@ -11194,7 +11219,7 @@ function spawnSide(b,counts,side,strength){
 }
 function beginBattle(t,k,army,defending){
  const enemy=opposition(t,k,defending),extra=defending?(s.occ[t]?0:homelandBonus(k)+(s.ai[k].aggressor?contingentPower(k):0)+provinceB(t,5)*(has(1,6)?50:35)):combat(t).extra
- const b={t,k,defending,tiles:battlefield(t),units:[],round:1,score:50,flags:[-1,-1,-1],history:[],seed:provinceSeed(t),selected:0}
+ const b={t,k,defending,tiles:battlefield(t),units:[],round:1,score:50,flags:[-1,-1,-1],history:[],seed:provinceSeed(t),fireSeed:rand(2147483647),selected:0}
  const training=armyTraining()*(faction().force||1)*(s.st<40?.85:1)
  const supportFactor=1+Math.min(.55,extra/(Math.max(3,sum(defending?army:enemy))*36))
  spawnSide(b,army,0,training*(defending?supportFactor:1));spawnSide(b,enemy,1,defending?1:supportFactor)
@@ -11205,11 +11230,11 @@ function beginBattle(t,k,army,defending){
 }
 function noteTurn(b,msg){b.history.unshift(msg);b.history.length=Math.min(5,b.history.length)}
 function strike(b,u,v){
- const before=headcount(v),damage=Math.min(v.hp,hitValue(b,u,v));v.hp-=damage;u.done=true
+ const critical=criticalHit(b,u,v),before=headcount(v),damage=Math.min(v.hp,hitValue(b,u,v,critical));v.hp-=damage;u.done=true
  const kills=before-headcount(v)
  b.score+=kills*(u.side?-5:5)
  const bonus=powerBonus(u,v)
- noteTurn(b,(u.side?'Enemy ':'Your ')+shortUnit[u.i]+' → '+shortUnit[v.i]+' −'+damage+' HP'+(bonus?' · Power +'+bonus+'%':'')+(kills?' · '+kills+' destroyed':''))
+ noteTurn(b,(u.side?'Enemy ':'Your ')+shortUnit[u.i]+' → '+shortUnit[v.i]+' −'+damage+' HP'+(critical?' · Critical!':'')+(bonus?' · Power +'+bonus+'%':'')+(kills?' · '+kills+' destroyed':''))
 }
 function battleWinner(b){
  const alive=liveUnits(b)
@@ -11246,7 +11271,7 @@ function aiRound(b){
  const actors=liveUnits(b).filter(u=>u.side).sort((a,c)=>a.range-c.range)
  for(const u of actors){
   u.guard=false
-  const source=u.p,targets=liveUnits(b).filter(v=>!v.side),danger=targets.filter(v=>matchup(v.i,u.i)>1.3)
+   const source=u.p,targets=liveUnits(b).filter(v=>!v.side),danger=targets.filter(v=>counterOf(v,u))
    const destinations=points.filter((p,j)=>b.flags[j]!==1||b.vacant?.[j]||atCell(b,p)?.side===0)
   const route=routeCosts(b,u,canHold(u)&&destinations.length?destinations:targets.map(v=>v.p))
   let best={value:-Infinity,p:source}
@@ -11257,7 +11282,8 @@ function aiRound(b){
    if(value>best.value)best={value,p}
    for(const v of targets){
     if(gridDist(p,v.p)>attackRange(b,u))continue
-    const hit=hitValue(b,u,v),rank=value+Math.min(hit,v.hp)+Number(hit>=v.hp)*24+Number(points.includes(v.p))*16
+   const hit=hitValue(b,u,v),crit=counterOf(u,v)?.[1]||0
+   const rank=value+Math.min(hit*(1+.0065*crit),v.hp)+Number(hit>=v.hp)*24+Number(points.includes(v.p))*16
     if(rank>best.value)best={value:rank,p,v}
    }
   }
@@ -11269,7 +11295,7 @@ function aiRound(b){
  for(const u of b.units)if(!u.side){u.guard=false;u.moved=false;u.done=false}
  b.selected=liveUnits(b).find(u=>!u.side)?.id
 }
-function finishBattle(won){
+function finishBattle(won,fallback=false){
  if(s.battle.training){
   delete s.battle;render()
   showDialog('drill',won?'Training victory':'Exercise ended',note('No troops or resources were spent. In a real war, choose Manual battle to command your own troops.')+big('exercise:2','Continue exercise')+btn('practice','Practice again','Swords'),'Field training');return
@@ -11278,7 +11304,12 @@ function finishBattle(won){
  for(const u of b.units)(u.side?enemyLoss:loss)[u.i]+=u.n-headcount(u)
  delete s.battle
  let msg
- if(defending){
+ // Tactical casualties are provisional. Settle exactly one result against
+ // the untouched campaign forces. Retreat never triggers a second chance.
+ if(!won&&fallback){
+  if(defending){const notes=[];resolveRaid(k,notes,true);msg=notes.join(' ')}
+  else msg=resolve(null,true)
+ }else if(defending){
   const extra=extraCasualties(stationed(t),loss,!!b.holdAtCost)
   const actual=removeTroops(t,loss);if(!won)lose(t,k)
   a.v=Math.max(15,a.v-sum(enemyLoss)*2);delete a.raid;a.next=s.m+5
@@ -11333,11 +11364,11 @@ function tacticalAction(a,x){
  else if(a==='confirmRetreat'&&b.confirm)return finishBattle(false)
  else return
  const won=battleWinner(b)
- if(won!==null||b.round>16)return finishBattle(won??(b.score>50||b.score===50&&b.defending))
+ if(won!==null||b.round>16)return finishBattle(won??(b.score>50||b.score===50&&b.defending),true)
  if(u?.done&&b.selected===u.id)b.selected=liveUnits(b).find(v=>!v.side&&!v.done)?.id??u.id
  battleView()
 }
-function tacticsRules(){return '<div class="battleRules">'+cap('Orders')+note('Select a blue unit, move once to a lit tile, then fire at a red outline. Attacking ends its turn. Reset turn undoes all your orders until you end the turn or the battle ends. Unused attacks become guards (−30% incoming damage). Campaign time is paused until the battle ends.')+cap('Victory')+note('Ground troops capture flags. An empty flag scores once, then returns to neutral before scoring on the second empty round. A ! marks the last chance to return. Each flag scores 5 after both turns; a kill scores 5 immediately. Reach 90, eliminate all enemy ground forces or lead after 16 rounds. Ties favor defenders.')+cap('Terrain & counters')+note('Hills: −30% damage taken, +12% damage dealt, +1 range for guns, rockets and air defense. Hills cost 2 movement except for infantry. Water blocks land units. Fords cost 2. Aircraft cross freely. Fleet counters represent naval fire support and can cross water.')+note('Air defense beats all aircraft. Fighters hunt bombers. Bombers and attack jets break armor. Armor beats infantry. Superior power per unit adds 32% damage per multiple above parity, up to +75%. Both sides get this bonus. Guns and rockets suppress air defense but lose 35% damage at point-blank range. A second friendly ground unit adjacent to the target gives +25% damage.')+'</div>'}
+function tacticsRules(){return '<div class="battleRules">'+cap('Orders')+note('Select a blue unit, move once to a lit tile, then fire at a red outline. Attacking ends its turn. Reset turn undoes all your orders until you end the turn or the battle ends. Unused attacks become guards (−30% incoming damage). Campaign time is paused until the battle ends.')+cap('Victory')+note('Ground troops capture flags. An empty flag scores once, then returns to neutral before scoring on the second empty round. A ! marks the last chance to return. Each flag scores 5 after both turns; a kill scores 5 immediately. Reach 90, eliminate all enemy ground forces or lead after 16 rounds. Ties favor defenders. If you lose a campaign battle on the field, auto-resolve uses your original forces once. Only that result counts. Retreat forfeits this chance.')+cap('Terrain & counters')+note('Hills: −30% damage taken, +12% damage dealt, +1 range for guns, rockets and air defense. Hills cost 2 movement except for infantry. Water blocks land units. Fords cost 2. Aircraft cross freely. Fleet counters represent naval fire support and can cross water.')+note('Counters can deal a critical hit (+65% damage). Hover or hold a target to see the odds. Bombers have a 45% critical chance against tanks. Air defense beats all aircraft. Fighters hunt bombers. Bombers and attack jets break armor. Armor beats infantry. Superior power per unit adds 32% damage per multiple above parity, up to +75%. Both sides get this bonus. Guns and rockets suppress air defense but lose 35% damage at point-blank range. A second friendly ground unit adjacent to the target gives +25% damage.')+'</div>'}
 function fieldGuide(){showDialog('fieldGuide','Field tactics',tacticsRules()+note('Recruit directly in a city or raise national reserves. Select a garrison to split, relocate or activate it. In a war, choose Manual battle · Select troops. To defend manually, switch the response in an attack warning and station ground troops before contact.'),'Military handbook')}
 function battleView(){
  hideUnit()
@@ -11347,9 +11378,9 @@ function battleView(){
   const v=atCell(b,p),flag=points.indexOf(p),target=!b.split&&u&&!u.done&&v?.side===1&&gridDist(u.p,p)<=attackRange(b,u),damage=target?Math.min(v.hp,hitValue(b,u,v)):0
   const fading=flag>=0&&b.vacant?.[flag]&&!(v&&canHold(v))
   const classes=['tile',tile,b.training&&p===(u?.moved?39:38)&&b.round===1?'lessonTarget':'',v?'team'+v.side:'',moves.includes(p)?'reachable':'',target?'targetable':'',u&&u===v?'chosen':'',v?.done&&!v.side?'spent':''].join(' ')
-  const tip=tile+(fading?' · Neutral at round end unless occupied':'')+(v?' · '+shortUnit[v.i]+' × '+headcount(v)+' · '+v.hp+' HP · Power '+stackPower(v)+' · Range '+attackRange(b,v):'')+(target?' · Hit '+damage+' · Power bonus +'+powerBonus(u,v)+'%':'')
+  const tip=tile+(fading?' · Neutral at round end unless occupied':'')+(v?' · '+shortUnit[v.i]+' × '+headcount(v)+' · '+v.hp+' HP · Power '+stackPower(v)+' · Range '+attackRange(b,v):'')+(target?' · '+firePreview(b,u,v):'')
   const counter=v?'<span class="counter">'+I(unit[v.i][1],22)+'<b>'+headcount(v)+'</b><i style="width:'+100*v.hp/(v.life*v.n)+'%"></i></span>':tile==='hill'?I('Mountain',22):tile==='water'||tile==='ford'?I('Waves',19):''
-  return btn('tile:'+p,(flag>=0?'<span class="objectiveFlag side'+b.flags[flag]+'">'+String.fromCharCode(65+flag)+(fading?'!':'')+'</span>':'')+counter+(target?'<em>−'+damage+'</em>':''),'',classes,(v?unitAttrs(v.i,v.side?b.k:s.k,v):'title="'+tip+'"')+' aria-label="'+tip+'"')
+  return btn('tile:'+p,(flag>=0?'<span class="objectiveFlag side'+b.flags[flag]+'">'+String.fromCharCode(65+flag)+(fading?'!':'')+'</span>':'')+counter+(target?'<em>'+(counterOf(u,v)?'★':'')+'−'+damage+'</em>':''),'',classes,(v?unitAttrs(v.i,v.side?b.k:s.k,v):'title="'+tip+'"')+' aria-label="'+tip+'"')
  }).join('')
  const info=u?'<div class="unitRead" '+unitAttrs(u.i,s.k,u)+'>'+I(unit[u.i][1],21)+'<b>'+shortUnit[u.i]+' × '+headcount(u)+' · Power '+stackPower(u)+'</b><span>'+equipment(u.i)+'</span><span>'+u.hp+' HP · '+u.damage+' ATK · Range '+attackRange(b,u)+' · Move '+u.move+'</span></div>':''
  const status=liveUnits(b).filter(v=>!v.side&&!v.done).length
@@ -11358,7 +11389,7 @@ function battleView(){
  const reset=btn('resetTurn','Reset turn','RotateCcw','',b.turnStart?'':'disabled')
  const commands=b.split?reset+'<div class="between">'+btn('splitCount:-1','−')+'Detach '+b.split+' / '+headcount(u)+btn('splitCount:1','+')+btn('splitCancel','Cancel')+'</div>':(splitCells(b,u).length&&!b.confirm?btn('splitStack','Split unit','Users'):'')+'<div class="battleButtons">'+reset+btn('retreat',b.confirm?'Cancel':'Retreat')+(b.confirm?btn('confirmRetreat','Concede battle','','danger'):btn('guardUnit','Guard','Shield','',!u||u.done?'disabled':'')+btn('endTurn','End turn · '+status+' ready','ArrowRight','primary'))+'</div>'
  pause();dialog='battle';$('#app').inert=true;$('#notice').style.display='none'
- modal.innerHTML='<div role="dialog" aria-modal="true" class="panel fieldPanel">'+top+(b.training?'<div class="trainingCue">'+(b.round>1?'Move into range and attack the last red unit.':u?.moved?'Fire: select the red infantry to the right of B.':'Move: select the gold tile B in the center. Your blue armor is already selected.')+'</div>':'')+(b.help?tacticsRules():'<div class="battleLayout"><div><div class="battleGrid">'+grid+'</div>'+bars+'</div><div class="fieldInfo">'+info+note(b.split?'Select an adjacent dot. Both groups can fire but cannot move again this turn.':u?.done?'No more orders. End your turn.':u?.moved?'Fire at a red outline or guard.':'Select blue · Move on dots · Fire at red outlines.')+commands+'<div class="turnNotes">'+b.history.slice(0,3).map(x=>'<div>'+esc(x)+'</div>').join('')+'</div>'+note('Flags +5 per round · Kills +5. A flag marked ! goes neutral this round unless ground troops return.')+'</div></div>')+'</div>'
+ modal.innerHTML='<div role="dialog" aria-modal="true" class="panel fieldPanel">'+top+(b.training?'<div class="trainingCue">'+(b.round>1?'Move into range and attack the last red unit.':u?.moved?'Fire: select the red infantry to the right of B.':'Move: select the gold tile B in the center. Your blue armor is already selected.')+'</div>':'')+(b.help?tacticsRules():'<div class="battleLayout"><div><div class="battleGrid">'+grid+'</div>'+bars+'</div><div class="fieldInfo">'+info+note(b.split?'Select an adjacent dot. Both groups can fire but cannot move again this turn.':u?.done?'No more orders. End your turn.':u?.moved?'Fire at a red outline or guard.':'Select blue · Move on dots · Fire at red outlines.')+commands+'<div class="turnNotes">'+b.history.slice(0,3).map(x=>'<div>'+esc(x)+'</div>').join('')+'</div>'+note('★ Counter · Hover or hold for critical odds. Flags and kills +5. A flag marked ! goes neutral this round unless ground troops return.')+'</div></div>')+'</div>'
 }
 
 // Regional flashpoints for the sandbox. A frontier must still exist when fighting starts.
@@ -11577,6 +11608,10 @@ function enemyMonth(k,notes){
  if(s.m<a.next||s.battle)return
  const {t}=a.raid
  if(a.raid.manual&&groundForce(stationed(t))){notes.push(beginBattle(t,k,stationed(t),true));return}
+ resolveRaid(k,notes)
+}
+function resolveRaid(k,notes,fallback=false){
+ const a=s.ai[k],{t}=a.raid
  if(a.aggressor||P[t].h===k)fightRelief(k,notes)
  const {attack,defense}=raidPower(k)
  const lost=attack*(.78+Math.random()*.46)>defense
@@ -11585,7 +11620,7 @@ function enemyMonth(k,notes){
  const extra=extraCasualties(defenders,losses)
  const actual=sum(defenders)?removeTroops(t,losses):losses
  if(lost)lose(t,k);else a.v=Math.max(15,a.v*(majors.includes(k)?.975:.94))
- const msg=(lost?W[k].name+' captured '+P[t].n+'.':'Repelled '+W[k].name+' at '+P[t].n+'.'+independenceBattle(k,t,true))+' '+lossLine(actual)+(extra?' Includes '+extra+' under Order No. 227.':'')
+ const msg=(fallback?'Auto-resolve after tactical defeat · ':'')+(lost?W[k].name+' captured '+P[t].n+'.':'Repelled '+W[k].name+' at '+P[t].n+'.'+independenceBattle(k,t,true))+' '+lossLine(actual)+(extra?' Includes '+extra+' under Order No. 227.':'')
  battleReport(t,lost?'Lost':'Held',msg,true);notes.push(msg)
  delete a.raid;a.next=s.m+5
 }
@@ -13134,7 +13169,9 @@ function unitElement(target){
 function showElementUnit(el){
  if(!el||!s)return hideUnit()
  const {unit:i,owner,act,stack}=el.dataset,u=stack!=null?s.battle?.units.find(a=>a.id===+stack):null
- showUnit(+(i??act.split(':').at(-1)),owner||s.k,el,el.getBoundingClientRect(),u)
+ const b=s.battle,attacker=b?.units[b.selected]
+ const preview=u?.side&&attacker&&el.classList.contains('targetable')?firePreview(b,attacker,u):''
+ showUnit(+(i??act.split(':').at(-1)),owner||s.k,el,el.getBoundingClientRect(),u,preview)
 }
 document.addEventListener('pointerover',e=>{
  if(e.pointerType==='touch'||heldPointer!=null||mapPointers.size)return
@@ -13490,6 +13527,7 @@ function useAtlas(k){
  indexFrontiers(edges);edgeCache=null;terrain=null
 }
 let edgeCache
+const mapCleared=()=>!!s&&!sel&&!foreign&&!detachment
 function mapBorders(k){
  const owner={}
  for(let t of ids)owner[t]=P[t].h
@@ -13500,18 +13538,19 @@ function mapBorders(k){
  }
  const province=kosovoUnderSerbia()
  const sovereign=i=>province&&i==='UNK'?'SRB':i
- let stamp=k+'|'+province+'|'+ids.map(t=>owner[t]).join('.')
+ const clean=mapCleared()
+ let stamp=k+'|'+clean+'|'+province+'|'+ids.map(t=>owner[t]).join('.')
  if(edgeCache?.stamp==stamp)return edgeCache
  let state=[],international=[],internal=[],other=[]
  for(let edge of borderPaths){
    const [a,b]=edge
-  let us=sovereign(owner[a])===sovereign(k)||sovereign(owner[b])===sovereign(k)
+  let us=!clean&&(sovereign(owner[a])===sovereign(k)||sovereign(owner[b])===sovereign(k))
    if(sovereign(owner[a])===sovereign(owner[b]))(us?internal:other).push(edge)
    else (us?state:international).push(edge)
  }
  const changed=new Set()
  for(const t of ids)if(owner[t]!==P[t].h){changed.add(owner[t]);changed.add(P[t].h)}
- return edgeCache={stamp,state,international,internal,other,owner,province,changed,centres:{}}
+ return edgeCache={stamp,state,international,internal,other,owner,province,changed,centres:{},clean}
 }
 let cityHits=[],battleHits=[],countryHits=[];let w,h,D,cx,cy,z,hover=null,drag,drawReq,shade
 earth.onload=()=>{shade=earth;draw()}
@@ -13637,16 +13676,16 @@ const stripePen=stripeTile.getContext('2d');stripePen.strokeStyle='#ce1919ed';st
 for(const x of [-11,0,11]){stripePen.moveTo(x,11);stripePen.lineTo(x+11,0)}stripePen.stroke()
 const anarchyPattern=baseCtx.createPattern(stripeTile,'repeat')
 function movingTerrain(stamp,borders,k,nationColors,accent){
- const unit=prefs.quality===0?5:9
+ const unit=prefs.quality===0?4:6
  if(previewStamp!==stamp||previewBorders!==borders||worldPreview.width!==360*unit){
   worldPreview.width=360*unit;worldPreview.height=Math.ceil(180*unit*1.23)
   renderGround(previewCtx,worldPreview.width,worldPreview.height,1,0,0,unit,borders,k,nationColors,accent,true)
   previewStamp=stamp;previewBorders=borders
  }
- const c=baseCtx,ww=baseCanvas.width,hh=baseCanvas.height,period=360*z*D
+ const c=baseCtx,ww=baseCanvas.width,hh=baseCanvas.height,d=ww/terrain.width,period=360*z*d
  c.setTransform(1,0,0,1,0,0);c.fillStyle='#1d3440';c.fillRect(0,0,ww,hh)
- for(let x=ww/2-(cx+180)*z*D+Math.floor(((cx+180)*z*D-ww/2)/period)*period;x<ww;x+=period){
-  c.drawImage(worldPreview,x,hh/2+(cy-90)*z*D*1.23,period+.25,worldPreview.height*z*D/unit)
+ for(let x=ww/2-(cx+180)*z*d+Math.floor(((cx+180)*z*d-ww/2)/period)*period;x<ww;x+=period){
+  c.drawImage(worldPreview,x,hh/2+(cy-90)*z*d*1.23,period+.25,worldPreview.height*z*d/unit)
  }
  baseCanvas.style.transform=`translate3d(${(w-terrain.width)/2}px,${(h-terrain.height)/2}px,0)`
  Object.assign(terrain,{cx,cy,z,preview:true,fine:false,waiting:false})
@@ -13717,7 +13756,7 @@ function computeGround(k){
 }
 function paintTerrain(k,reuse){
  const g=groundStyle
- if(!reuse||!g||g.k!==k||g.game!==s||g.mode!==mode||g.shade!==shade||g.quality!==prefs.quality||g.month!==s?.m)groundStyle=computeGround(k)
+ if(!reuse||!g||g.borders.clean!==mapCleared()||g.k!==k||g.game!==s||g.mode!==mode||g.shade!==shade||g.quality!==prefs.quality||g.month!==s?.m)groundStyle=computeGround(k)
  const {stamp,borders,nationColors,accent}=groundStyle,fine=prefs.quality>0&&z>=80
  clearTimeout(settleTimer)
  if(terrain&&terrain.borders===borders&&stamp===terrain.stamp){
@@ -13730,15 +13769,19 @@ function paintTerrain(k,reuse){
   }
   if((zooming||drag?.moved)&&z<=30){movingTerrain(stamp,borders,k,nationColors,accent);settleTimer=setTimeout(settleTerrain,130);return}
  }
- zooming=false
+ // During close zoom, redraw only vector terrain at CSS resolution. Decode
+ // relief and restore the device-scale image once the gesture has settled.
+ const moving=zooming&&reuse&&z>30,d=moving?1:D
+ if(!moving)zooming=false
  const width=w+2*Math.ceil(w*.2),height=h+2*Math.ceil(h*.2),c=baseCtx
- terrain={width,height,cx,cy,z,borders,stamp,fine};terrainBuilds++
- if(baseCanvas.width!==Math.round(width*D)||baseCanvas.height!==Math.round(height*D)){
-  baseCanvas.width=Math.round(width*D);baseCanvas.height=Math.round(height*D)
+ terrain={width,height,cx,cy,z,borders,stamp,fine,preview:moving};terrainBuilds++
+ if(baseCanvas.width!==Math.round(width*d)||baseCanvas.height!==Math.round(height*d)){
+  baseCanvas.width=Math.round(width*d);baseCanvas.height=Math.round(height*d)
   baseCanvas.style.width=width+'px';baseCanvas.style.height=height+'px'
  }
  baseCanvas.style.transform=`translate3d(${(w-width)/2}px,${(h-height)/2}px,0)`
- renderGround(c,width,height,D,cx,cy,z,borders,k,nationColors,accent,false)
+ renderGround(c,width,height,d,cx,cy,z,borders,k,nationColors,accent,false)
+ if(moving)settleTimer=setTimeout(settleTerrain,130)
  if(terrain.waiting&&!drag?.moved)settleTimer=setTimeout(settleTerrain,160)
 }
 function renderGround(c,width,height,D,cx,cy,z,borders,k,nationColors,accent,quick){
@@ -13752,8 +13795,8 @@ function renderGround(c,width,height,D,cx,cy,z,borders,k,nationColors,accent,qui
    c.strokeStyle=col;c.lineWidth=l/z
    for(const edge of edges)if((!coastal||!edge[1])&&visible(edge[3]))c.stroke(fine?finePath(edge[4],false,edge[0]==='RU-CHU'&&!edge[1]):edge[2])
   }
-  if(!quick&&prefs.quality===2)lines(borderPaths,'#77919b20',12,true)
-  if(!quick&&prefs.quality)lines(borderPaths,'#86a3a847',4,true)
+  if(!quick&&!terrain.preview&&prefs.quality===2)lines(borderPaths,'#77919b20',12,true)
+  if(!quick&&!terrain.preview&&prefs.quality)lines(borderPaths,'#86a3a847',4,true)
   c.fillStyle='#6c726a';c.fill(fine?finePath(fineAtlas.neutral||detailedAtlas.base.neutral,true):neutralLand,'evenodd')
   for(const t of ids){
    if(!visible(boxes[t]))continue
@@ -13769,7 +13812,7 @@ function renderGround(c,width,height,D,cx,cy,z,borders,k,nationColors,accent,qui
     else if(s.rebels[t])color='#672037';else if(s.mutiny[t])color='#d17a48'
    }
    c.fillStyle=color;c.fill(regionPath(t,fine),'evenodd')
-   if(us&&P[t].admin&&mode==='Political'){
+   if(us&&!borders.clean&&P[t].admin&&mode==='Political'){
     c.fillStyle=['#ffffff13','#0817242b','#ffffff25','#0817240d'][t.charCodeAt(t.length-1)%4];c.fill(regionPath(t,fine),'evenodd')
    }
    if(s&&!us&&turmoil(borders.owner[t])){
@@ -13784,7 +13827,7 @@ function renderGround(c,width,height,D,cx,cy,z,borders,k,nationColors,accent,qui
   lines(borders.state,'#351e17',3.5);lines(borders.state,'#f4ce82',1.7)
   c.restore()
  }
- if(prefs.quality){
+ if(prefs.quality&&!quick&&!terrain.preview){
   drawRelief(c,width,height,cx,cy,z,rx,ry,quick)
   const dx=z>25?5:z>8?10:20;c.lineWidth=.63;c.strokeStyle='#d7d5b81c';c.beginPath()
   for(let i=Math.ceil((cx-rx)/dx)*dx;i<=cx+rx;i+=dx){const x=width/2+(i-cx)*z;c.moveTo(x,0);c.lineTo(x,height)}
@@ -13794,7 +13837,7 @@ function renderGround(c,width,height,D,cx,cy,z,borders,k,nationColors,accent,qui
 }
 function paint(reuse=false){
  if(s&&hover&&mode==='Unrest'&&$('#tip').style.display==='block'&&!detachment)$('#tip').textContent=unrestTip(hover)
- const c=ctx,k=pick,clean=s&&!sel&&!foreign&&!detachment
+ const c=ctx,k=pick,clean=mapCleared()
  const view=overlayView
  if(reuse&&s&&view&&view.style===groundStyle&&groundStyle&&view.terrain===terrain&&view.cx===cx&&view.cy===cy&&view.z===z&&view.mode===mode&&view.labels===prefs.labels&&view.hover!==hover&&!detachment&&!view.selecting&&view.game===s&&view.month===s.m&&view.page===page&&view.sel===sel){
   view.hover=hover;hoverInk();return
@@ -14827,7 +14870,7 @@ function nationSetup(){
  const b=briefings[pick],n=nations[pick],v=startStats[pick]
  const summary='<div class="startData">'+row(gov[n[8]][0],briefings[pick]?'<span tabindex="0" data-rating="'+pick+'">Campaign · '+difficulty(pick)+'</span>':stars33(pick))+row('Military · Economy · Manpower',[v.military,v.economy,v.people].join(' / '))+'</div>'
  const spare=featured.length%2?btn('browse','All nations · '+keys.length,'Globe','browseAll'):''
- return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.36')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
+ return '<div class="setup"><div>'+ey('New Campaign · Alpha 0.37')+'<h1>Featured Campaigns</h1></div>'+stack('<div class="featuredList stack">'+featured.map(nationChoice).join('')+spare+'</div>')+
   '<div class="stack perks">'+(!majors.includes(pick)?'<div class="row">'+flag(pick)+'<strong>'+esc(n[0])+'</strong></div>':'')+(b||formalName(pick)!==n[0]?cap(esc(formalName(pick))):'')+summary+'</div>'+
   '<div class="opening">'+cap(b?'Opening strategy':'Open campaign')+'<p>'+esc(b?b.opening:(W[pick].capital||W[pick].name)+' · '+eco[n[9]][0]+'. No scripted Grand Ambition. Choose your own objectives.')+'</p></div>'+
   '<div class="stack opts">'+btn('normal','World difficulty<span>Normal</span>'+I('Info',15),'Shield','option')+btn('tutor','Guided tutorial<span class="switch '+(tutor?'on':'')+'"></span>','GraduationCap','option','role="switch" aria-checked="'+tutor+'"')+'</div>'+
@@ -14943,7 +14986,7 @@ function raidAlert(k){
    row('Enemy strength',v.attack)+row('Local defense now',v.defense)+
    cap('Attackers')+forceStrip(opposition(r.t,k,true),k)+(sum(stationed(r.t))?cap('Local garrison')+forceStrip(stationed(r.t)):'')+
   note('Time is paused. '+(P[r.t].h===k?'Enemy recapture bonus: +'+(s.occ[r.t]?15:5)+'%. ':'')+defenseAdvice(r.t,a.next-s.m))+
-  btn('manualDefense:'+k,'On contact: '+(r.manual?'Command battle':'Auto-resolve')+' · Switch','Swords')+note('Manual defense needs ground troops here at contact.')+big('battleSite:'+r.t,'Defend '+P[r.t].n)+btn('foreign:'+k,s.op?'Review enemy forces':'Open negotiations','Handshake')+btn('fronts','Review all fronts','Swords'),'Frontline warning · '+date())
+  btn('manualDefense:'+k,'On contact: '+(r.manual?'Command battle':'Auto-resolve')+' · Switch','Swords')+note('Manual defense requires ground troops. A tactical defeat gets one auto-resolve; retreat does not.')+big('battleSite:'+r.t,'Defend '+P[r.t].n)+btn('foreign:'+k,s.op?'Review enemy forces':'Open negotiations','Handshake')+btn('fronts','Review all fronts','Swords'),'Frontline warning · '+date())
  r.unread=false;
 }
 function pendingAlert(){
@@ -15672,7 +15715,7 @@ document.addEventListener('pointerdown',e=>explain(e.target.closest('[data-term]
 document.addEventListener('scroll',()=>explain(null),true)
 window.addEventListener('blur',()=>explain(null))
 function battleBrief(){
- showDialog('battleBrief','Your first field command',cap('Break the enemy line')+note('Start at 50 control. Reach 90 or destroy all enemy ground units. At 10 control you lose. After 16 rounds the higher score wins; ties favor defenders.')+cap('Move → fire → end turn')+note('Select a blue group, move once to a dotted square, then hit a red outline. The number on the target previews damage. Guard instead to take 30% less damage. Reset turn restores your starting positions, attacks and splits before you end the turn.')+cap('Damage and casualties')+note('Attack strength scales with surviving troops, equipment, terrain and unit matchup. Stronger units deal up to 75% extra damage against weaker units. A group of 3 soldiers with 44 HP each starts at 132 HP. At 88 HP only 2 remain. Zero removes the group. Each kill shifts control by 5.')+note('Occupy A, B and C with ground troops. Each held flag shifts control by 5 after both sides act. After two rounds without ground troops a flag becomes neutral.')+big('acceptBrief','Take command'),'Field manual · Battle',false,true)
+ showDialog('battleBrief','Your first field command',cap('Break the enemy line')+note('Start at 50 control. Reach 90 or destroy all enemy ground units. At 10 control you lose. After 16 rounds the higher score wins; ties favor defenders. Campaign defeats get one auto-resolve using your original forces, unless you retreat.')+cap('Move → fire → end turn')+note('Select a blue group, move once to a dotted square, then hit a red outline. The target shows normal damage. ★ marks a counter with a chance of a critical hit. Hover or hold to see odds. Guard instead to take 30% less damage. Reset turn restores your starting positions, attacks and splits before you end the turn.')+cap('Damage and casualties')+note('Attack strength scales with surviving troops, equipment, terrain and unit matchup. Stronger units deal up to 75% extra damage against weaker units. A group of 3 soldiers with 44 HP each starts at 132 HP. At 88 HP only 2 remain. Zero removes the group. Each kill shifts control by 5.')+note('Occupy A, B and C with ground troops. Each held flag shifts control by 5 after both sides act. After two rounds without ground troops a flag becomes neutral.')+big('acceptBrief','Take command'),'Field manual · Battle',false,true)
 }
 function practiceBattle(){
  const t=W[s.k].home,k=s.k==='MNG'?'CHN':'MNG'
