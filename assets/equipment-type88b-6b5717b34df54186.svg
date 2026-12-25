@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 840 270" width="840" height="270">
+ <title>Type 88B · ZTZ-88B side profile</title>
+ <defs>
+  <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#a9b68b"/><stop offset=".52" stop-color="#62754f"/><stop offset="1" stop-color="#303d2f"/></linearGradient>
+  <linearGradient id="light" x2="0" y2="1"><stop stop-color="#dae0bf"/><stop offset=".28" stop-color="#788361"/><stop offset="1" stop-color="#37422b"/></linearGradient>
+  <radialGradient id="haze"><stop stop-color="#56605a"/><stop offset="1" stop-color="#203139"/></radialGradient>
+  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#d1e9d9" opacity=".11"/></pattern>
+  <g id="wheel" stroke="#101917" stroke-width="2">
+   <circle r="34" fill="#272b26"/><circle r="29" fill="url(#steel)"/><circle r="23" fill="#3b4934" stroke="#7c8b66"/>
+   <circle r="17" fill="none" stroke="#15241d" stroke-width="6" stroke-dasharray="6 5.87"/><circle r="11" fill="#87926c"/><circle r="6" fill="url(#steel)"/>
+  </g>
+  <path id="track" d="M94 158H595Q624 159 609 183L560 227Q552 234 533 235H157Q141 235 126 225L83 186Q63 163 94 158Z"/>
+ </defs>
+ <path fill="url(#haze)" d="M0 0H840V270H0Z"/><path fill="url(#grid)" d="M0 0H840V270H0Z"/>
+ <ellipse cx="348" cy="239" rx="315" ry="8" opacity=".48"/><path d="M26 240H805" stroke="#c7cfb5" opacity=".48"/>
+ <g stroke="#151c17" stroke-linejoin="round" stroke-width="2">
+  <use xlink:href="#track" fill="#141b18" stroke-width="10"/>
+  <use xlink:href="#track" stroke="#626455" stroke-width="7" stroke-dasharray="7 2" fill="none"/>
+  <use xlink:href="#wheel" transform="translate(98 174) scale(.76)"/><use xlink:href="#wheel" transform="translate(585 171) scale(.77)"/>
+  <use xlink:href="#wheel" x="155" y="197"/><use xlink:href="#wheel" x="229" y="197"/><use xlink:href="#wheel" x="303" y="197"/>
+  <use xlink:href="#wheel" x="377" y="197"/><use xlink:href="#wheel" x="451" y="197"/><use xlink:href="#wheel" x="525" y="197"/>
+  <path fill="url(#steel)" d="M86 135H520L612 158L579 183H104Z"/>
+  <path d="M67 151L95 133H239L248 128H505L613 155L624 181L585 179L575 188H88Z" fill="url(#steel)"/>
+  <path fill="#3a4e3c" stroke="none" d="M109 137H183L203 160L269 169L257 187H169L167 170L142 161ZM339 136H407L436 152L439 171L494 187H397L382 165ZM518 144L549 149L569 167L598 171L577 185H528L519 173Z"/>
+  <path d="M88 155H607M151 155V188M220 155V188M290 155V188M360 155V188M430 155V188M500 155V188M570 155V188" fill="none" stroke="#343e33"/>
+  <path d="M95 159H570" stroke="#b1bd91" stroke-dasharray="3 10"/><path d="M86 141H222M91 145H219M95 149H219" stroke="#333a2d"/>
+  <path d="M239 133V121H465V133Z" fill="#3e503d"/>
+  <path d="M422 99H793V109H422Z" fill="url(#light)"/><path d="M609 98L621 94H660L666 98V110L660 114H621L609 110Z" fill="url(#light)"/>
+  <path d="M493 99V109M540 99V109M580 99V109M704 99V109M749 99V109M789 99V109"/>
+  <path d="M240 122Q204 101 259 81Q300 61 394 72Q429 79 453 96L480 96V115L452 117L429 128H252Z" fill="url(#steel)"/>
+  <path d="M281 77L309 72L335 87L368 91L396 125H326L310 108L297 85ZM415 81L438 91L450 116L425 125L399 101Z" stroke="none" fill="#384e3b"/>
+  <path d="M445 91L478 94L482 115L445 119Z" fill="#49523f"/><path d="M454 95L455 115M461 95L462 115M469 96L470 115" stroke="#92977b"/>
+  <path d="M210 86L288 89V118L211 111Z" fill="#5d644a"/><path d="M216 88L217 110M236 89V112M268 89V115M208 99L291 104" stroke="#1e2a20" stroke-width="3"/>
+  <path d="M247 87L235 13"/><path d="M287 74V66H346V70L360 69L365 59H391V71" fill="#74805a"/>
+  <path d="M312 64L321 48H328L334 64M290 49H351V39H304L293 43H278V50Z" fill="#334136"/><path d="M349 43H409M402 43H416" stroke-width="4"/>
+  <path d="M300 39V59H315V39Z" fill="#697655"/><path d="M356 69V78H387V67Z" fill="#414b3c"/>
+  <g transform="translate(370 102) rotate(-26)" fill="url(#light)"><path d="M0 16V-4H7V16ZM10 16V-4H17V16ZM20 16V-4H27V16Z"/><path d="M3 19V5H10V19ZM13 19V5H20V19ZM23 19V5H30V19Z"/></g>
+  <path d="M483 131V125H504V132M539 141V132H553V145" fill="url(#light)"/>
+ </g>
+</svg>
