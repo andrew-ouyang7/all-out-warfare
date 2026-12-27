@@ -655,8 +655,9 @@ body.keyboard input[type=range]:focus-visible{outline:2px solid #deb567;outline-
  .panel.fieldPanel .fieldJournal{max-height:20vh;overflow:auto}
 }
 .keyboard :focus-visible{outline:3px solid #ffce63!important;outline-offset:-3px}
-#modal .panel #cloudForm .archiveBar button{background:#20333a;color:#ffe8b9;border:1px solid #c9a768}
-#modal .panel #cloudForm .archiveBar button:hover{background:#34484c}
+#modal .panel .archiveBar button{background:#20333a;color:#fff2d6;border:1px solid #c9a768}
+#modal .panel .archiveBar button svg{color:inherit}
+#modal .panel .archiveBar button:is(:hover,:focus-visible){background:#34484c;color:#fff;border-color:#ffdc90}
 body.play #app header .advance.suggest{background:#f2c775!important;color:#24190e!important}
 body.play #app aside .primary.suggest,body.play #app aside .suggest:not(.plain){background:#63291f!important;color:#fff1ce!important}
 #app aside .reputation .between>b{white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}
